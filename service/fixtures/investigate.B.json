@@ -1,0 +1,19 @@
+{
+  "queries": [
+    {
+      "tool": "code",
+      "query": "SchedulerService pending reminder duplicate scheduling",
+      "reason": "Locate the pending-reminder handling relevant to duplicate notifications."
+    },
+    {
+      "tool": "tracker",
+      "query": "PRJB-7795 duplicate recurring reminders",
+      "reason": "Check whether the known fix matches this symptom."
+    },
+    {
+      "tool": "runbook",
+      "query": "Verify deployment of recurring reminder fixes",
+      "reason": "Find environment checks for confirming the fix is present."
+    }
+  ]
+}

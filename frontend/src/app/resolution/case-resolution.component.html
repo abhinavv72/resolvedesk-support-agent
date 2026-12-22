@@ -1,0 +1,157 @@
+<section class="card resolution" aria-label="Case resolution">
+  <div class="page-head">
+    <div>
+      <h2 class="h2">Case resolution · {{ caseId() }}</h2>
+      <p class="muted">{{ orgName() }}</p>
+    </div>
+    <button class="btn" type="button" [disabled]="busy()" (click)="refresh()">Refresh resolution</button>
+  </div>
+  @if (error()) { <p class="tone-red" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (busy() && !state()) { <p role="status">Loading resolution.</p> }
+  @if (state(); as item) {
+    <div class="row">
+      @switch (item.status) {
+        @case ('resolved') { <span class="chip tone-green">Verified resolution recorded</span> }
+        @case ('troubleshooting') { <span class="chip tone-blue">Troubleshooting</span> }
+        @case ('still_exists') { <span class="chip tone-amber">Issue still occurs</span> }
+        @default { <span class="chip tone-grey">Open</span> }
+      }
+      @if (item.module) { <span class="chip tone-grey">{{ item.module }}</span> }
+      @if (item.category) { <span class="chip tone-grey">{{ item.category.replaceAll('_', ' ') }}</span> }
+    </div>
+    @if (item.resolvedAt) {
+      <p><strong>Resolved:</strong> {{ item.resolvedAt | date:'medium' }}</p>
+      <p class="wrap">{{ item.resolutionNote }}</p>
+    }
+    @if (item.escalatedAt) {
+      <p class="wrap"><strong>Developer escalation:</strong> {{ item.developerRef || 'Recorded' }}</p>
+    }
+    @if (item.duplicateCaseId) {
+      <p><strong>Linked existing case:</strong> {{ item.duplicateCaseId }}</p>
+    }
+    @if (item.status !== 'resolved') {
+      @if (item.steps.length) {
+        <h3 class="h2">Guided troubleshooting</h3>
+        <p class="small muted">Check the affected organisation. Do not change production settings without approval.</p>
+        @if (!item.startedAt) {
+          <button class="btn btn-p" type="button" [disabled]="busy()" (click)="change({action:'start'})">Start troubleshooting</button>
+        }
+        <ol class="steps">
+          @for (step of item.steps; track step.id) {
+            <li>
+              <p>{{ step.label }}</p>
+              @if (item.completedSteps.includes(step.id)) {
+                <span class="chip tone-green">Completed</span>
+              } @else if (item.startedAt) {
+                <button class="btn small" type="button" [attr.aria-label]="'Mark step completed: ' + step.label"
+                  [disabled]="busy()" (click)="change({action:'complete_step',stepId:step.id})">Mark step completed</button>
+              }
+            </li>
+          }
+        </ol>
+      } @else {
+        <p class="muted">No troubleshooting steps are available yet. Verify the missing details before recommending a fix.</p>
+      }
+    }
+
+    @if (item.similarCases.length) {
+      <h3 class="h2">Similar cases in this organisation</h3>
+      <p class="small muted">Candidates are not confirmed duplicates. Compare the module, version, symptoms and resolution first.</p>
+      <ul class="steps">
+        @for (candidate of item.similarCases; track candidate.caseId) {
+          <li class="wrap">
+            <strong>{{ candidate.caseId }}:</strong> {{ candidate.title }}
+            <span class="muted">{{ candidate.module }} ·
+              {{ candidate.resolvedAt ? (candidate.resolvedAt | date:'mediumDate') : 'Not resolved' }}
+            </span>
+            @if (candidate.developerRef) { <span class="muted"> · {{ candidate.developerRef }}</span> }
+            <span class="muted"> · {{ (candidate.similarity * 100).toFixed(0) }}% keyword overlap</span>
+            @if (candidate.resolutionNote) { <p><strong>Previous verified outcome:</strong> {{ candidate.resolutionNote }}</p> }
+            @if (item.status !== 'resolved' && !item.escalatedAt && candidate.developerRef) {
+              @if (duplicate() === candidate.caseId) {
+                <p>Confirm that the context and symptoms match and the existing ticket can cover this case.</p>
+                <button class="btn btn-p small" type="button" [disabled]="busy()"
+                  (click)="change({action:'link_duplicate',duplicateCaseId:candidate.caseId,verified:true})">Confirm duplicate link</button>
+                <button class="btn small" type="button" (click)="duplicate.set(null)">Cancel link</button>
+              } @else {
+                <button class="btn small" type="button" [disabled]="busy()" [attr.aria-label]="'Link existing case ' + candidate.caseId"
+                  (click)="clearForm(); duplicate.set(candidate.caseId)">Link existing case</button>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+    @if (item.status !== 'resolved' && item.developerDraft; as draft) {
+      <details>
+        <summary>Review developer ticket draft</summary>
+        <p class="small muted">Internal only. Edits stay on this screen. Verify the evidence before sharing; copying does not publish or assign a ticket.</p>
+        <label class="field">Developer ticket title
+          <input class="input" maxlength="180" [value]="draftTitle() ?? draft.title" (input)="draftTitle.set($any($event.target).value)" />
+        </label>
+        <label class="field">Developer ticket details
+          <textarea class="input" rows="10" [value]="draftDescription() ?? draftText(draft.description)"
+            (input)="draftDescription.set($any($event.target).value)"></textarea>
+        </label>
+        <button class="btn" type="button" (click)="copyDraft(draftTitle() ?? draft.title, draftDescription() ?? draftText(draft.description))">Copy developer draft</button>
+      </details>
+    }
+
+    @if (clientResponse(); as response) {
+      <details>
+        <summary>Review customer response</summary>
+        <p class="small muted">Review the existing client-facing report before sharing.</p>
+        <pre class="wrap">{{ response }}</pre>
+        <button class="btn" type="button" (click)="copyCustomerResponse(response)">Copy customer response</button>
+      </details>
+    }
+
+    <div class="row resolution-actions">
+      @if (item.status !== 'resolved') {
+        <button class="btn btn-p" type="button" [disabled]="busy()" (click)="clearForm(); edit.set('resolve')">Issue resolved</button>
+        @if (!item.escalatedAt) {
+          <button class="btn" type="button" [disabled]="busy()" (click)="clearForm(); edit.set('escalate')">Record developer escalation</button>
+        }
+      }
+      <button class="btn" type="button" [disabled]="busy()" (click)="clearForm(); edit.set('still_exists')">Issue still exists</button>
+    </div>
+
+    @if (edit(); as mode) {
+      <form class="resolution-form" (submit)="$event.preventDefault(); save()">
+        @if (mode === 'escalate') {
+          <label class="field">Existing developer ticket reference (optional)
+            <input class="input" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9#._-]{0,79}" [value]="reference()" (input)="reference.set($any($event.target).value)" />
+          </label>
+          <p class="small muted">Record the reference only after the case has been sent to a developer. This does not publish or assign a ticket.</p>
+        }
+        <label class="field">{{ mode === 'resolve' ? 'What changed, and how did you verify it?' : 'Internal note (optional)' }}
+          <textarea class="input" rows="3" maxlength="2000" [required]="mode === 'resolve'" [value]="note()"
+            (input)="note.set($any($event.target).value)"></textarea>
+        </label>
+        @if (mode === 'resolve') {
+          <label class="row"><input type="checkbox" required [checked]="verified()" (change)="verified.set($any($event.target).checked)" />
+            I verified the issue no longer occurs in the affected organisation.
+          </label>
+        }
+        <div class="row">
+          <button class="btn btn-p" type="submit" [disabled]="busy() || (mode === 'resolve' && (!verified() || note().trim().length < 10))">{{ mode === 'resolve' ? 'Record verified resolution' : 'Save outcome' }}</button>
+          <button class="btn" type="button" [disabled]="busy()" (click)="clearForm()">Cancel</button>
+        </div>
+      </form>
+    }
+
+    @if (item.events.length) {
+      <details>
+        <summary>Resolution timeline</summary>
+        <ul class="steps">
+          @for (event of item.events; track $index) {
+            <li><strong>{{ actionLabels[event.action] ?? event.action }}</strong> · {{ event.at | date:'medium' }}
+              @if (event.note) { <p class="wrap">{{ event.note }}</p> }
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
+</section>

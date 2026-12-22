@@ -1,0 +1,20 @@
+{
+  "questions": [
+    {
+      "id": "q1",
+      "round": 1,
+      "text": "Was the first message the 'still awaiting your action' reminder, or the 'status changed' message?",
+      "why": "The message type distinguishes a recurring reminder from a status notification.",
+      "suggestedAnswer": "Reminder or status changed",
+      "slot": "message_or_step"
+    },
+    {
+      "id": "q2",
+      "round": 1,
+      "text": "What is the order number?",
+      "why": "The order reference is needed to check its timer queue.",
+      "suggestedAnswer": "WP/NW/OPS/26/00041",
+      "slot": "record"
+    }
+  ]
+}

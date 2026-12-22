@@ -1,0 +1,47 @@
+.side, .brand, .env, .demo, .nav-item {
+  display:flex; align-items:center; gap:var(--s3); flex-wrap:wrap;
+}
+.side {
+  background:var(--paper); padding:var(--s3) max(var(--s4), calc((100% - 1180px)/2));
+  border-bottom:1px solid var(--border); box-shadow:var(--shadow);
+}
+.brand { font-weight:650; color:var(--ink); margin-right:var(--s4); }
+.brand img { width:110px; }
+.nav-item { text-decoration:none; font-weight:600; font-size:14px; padding:var(--s2) var(--s4); border-radius:8px; }
+.active, .nav-item:hover, .speaker[aria-pressed=true] { background:var(--soft); color:var(--hover); }
+.speaker { margin-left:auto; padding:var(--s2); justify-content:center; gap:var(--s2); padding-inline:var(--s3); font-weight:600; }
+.env { font-size:12px; }
+.demo select { font:inherit; border:1px solid var(--border); border-radius:6px; padding:var(--s2); }
+.main { padding:var(--s8) var(--s4); }
+.wrap { max-width:1180px; margin:auto; }
+@media(max-width:760px) {
+  .main { padding:var(--s4) var(--s3); }
+  .side,.env { gap:var(--s2); }
+  .brand { margin-right:0; font-size:14px; }
+  .brand img { width:84px; }
+  .nav-item { padding:var(--s2); }
+  .env { width:100%; justify-content:space-between; }
+  .env > :last-child { font-size:11px; }
+  .demo { gap:var(--s1); }
+  .demo select { padding:var(--s1); }
+}
+@media print { .side {display:none} .main {padding:0} }
+.feedback {
+  position:fixed; bottom:var(--s5); right:var(--s5); z-index:10; pointer-events:none;
+}
+.cue {
+  display:flex; align-items:center; gap:var(--s3); font-size:14px; font-weight:600;
+  background:var(--paper); color:var(--ink); border:1px solid var(--border);
+  border-radius:12px; padding:var(--s4) var(--s5); box-shadow:var(--shadow);
+  animation:enter 220ms ease-out;
+  span { background:var(--brand); width:10px; height:10px; border-radius:50%; animation:signal-ring 360ms ease-out; }
+  &.problem span { background:var(--danger); }
+}
+@keyframes signal-ring {
+  from { transform:scale(1.8); opacity:.35; }
+}
+
+@media (max-width: 540px) {
+  .side .speaker { font-size: 0; gap: 0; padding: 8px; }
+  .side .speaker svg { width: 18px; height: 18px; }
+}

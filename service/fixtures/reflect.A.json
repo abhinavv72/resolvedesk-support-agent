@@ -1,0 +1,8 @@
+{
+  "module": "Work Order V2",
+  "issueType": "bug",
+  "triggerKeywords": ["reminder", "recurring", "repeat", "timer", "pending", "approver"],
+  "searchTerms": ["Scheduler", "pending reminder", "repeat interval"],
+  "checkFirst": "Check the order's timer queue rows for the pending-approval reminder before looking at notification settings.",
+  "summary": "A recurring approver reminder that stops after the first message is usually visible in the timer queue rows."
+}

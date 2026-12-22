@@ -1,0 +1,17 @@
+{
+  "module": "Work Order V2",
+  "issueType": "bug",
+  "triggerKeywords": [
+    "reminder",
+    "duplicate",
+    "pending",
+    "timer",
+    "re-requested"
+  ],
+  "searchTerms": [
+    "pending reminder chain",
+    "SchedulerService"
+  ],
+  "checkFirst": "Check whether a repeated event for the same order replaces the pending reminder rows or adds new ones.",
+  "summary": "Duplicate reminders after a re-request point at the reminder chain being added again for the same record."
+}

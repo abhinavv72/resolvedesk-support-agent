@@ -1,0 +1,4 @@
+{
+  "internalMd": "## Internal summary\n\nPRJB-7795: duplicate recurring reminders, fixed. Verify in IssueTracker and confirm the client environment has the fix.",
+  "clientMd": "We found a related fix for duplicate recurring reminders. The team is checking whether it is present in your environment."
+}

@@ -1,0 +1,21 @@
+{
+  "module": "Work Order V2",
+  "surface": "portal",
+  "role": "approver",
+  "issueType": "bug",
+  "severity": "Medium",
+  "symptom": "Approver stopped receiving recurring pending-approval reminders",
+  "expected": "A reminder every N minutes while the order waits for the approver",
+  "actual": "The first notification arrived, then nothing while the order stayed pending",
+  "steps": [],
+  "errorText": "",
+  "recordRef": null,
+  "keywords": [
+    "reminder",
+    "recurring",
+    "repeat",
+    "Work Order V2",
+    "timer",
+    "pending"
+  ]
+}

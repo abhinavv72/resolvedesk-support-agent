@@ -1,0 +1,187 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Product Support</h1>
+      <p class="muted">Browse this month’s ticket register and manage local email intake and acknowledgements. For ranked next actions, use Queue.</p>
+    </div>
+    <span class="chip tone-blue">Live feed · Read only</span>
+  </div>
+
+  <section class="card" aria-label="Product Support sign-in">
+    @if (!connected()) {
+      <form class="row" (submit)="$event.preventDefault(); connect(accessToken, apiAddress.value)">
+        <label class="field" for="product-support-api">Local agent API
+          <input class="input" id="product-support-api" #apiAddress type="url" required
+                 [value]="agentAddress() ?? ''" [disabled]="loading()" />
+        </label>
+        <label class="field" for="product-support-token">CSM API key
+          <input class="input" id="product-support-token" #accessToken type="password"
+                 required autocomplete="off" spellcheck="false" [disabled]="loading()" />
+        </label>
+        <button class="btn btn-p" type="submit" [disabled]="loading()">Connect</button>
+      </form>
+      <p class="muted small">The token goes only to the local agent address above and is not saved.</p>
+    } @else {
+      <div class="row">
+        <button class="btn" type="button" [disabled]="loading()" (click)="refreshPage()">Refresh</button>
+        <button class="btn" type="button" (click)="disconnect()">Disconnect</button>
+      </div>
+      @if (caseLinks()) {
+        <p class="muted small">Your CSM key session also unlocks Runs and Queue.</p>
+      } @else {
+        <p class="muted small">Case pages need a verified CSM session on the same local API as Runs.</p>
+      }
+    }
+    @if (loading()) { <p role="status">Loading Product Support tickets…</p> }
+    @if (error()) { <p role="alert" class="tone-red">{{ error() }}</p> }
+  </section>
+
+  @if (connected() && resolutionOrganisations().length) {
+    <app-resolution-summary [organisations]="resolutionOrganisations()" [request]="resolutionRequest"
+      [revision]="resolutionRevision()" />
+  }
+  @if (intakeError()) { <p role="alert">{{ intakeError() }}</p> }
+  @if (intake(); as cases) {
+    <section class="card" aria-label="CSM intake and acknowledgement">
+      <h2 class="h2">Local email and Service Alert inbox</h2>
+      <p class="muted">Local inbox status only. An approved shared-mailbox relay is required for live intake. This view does not send escalation emails, SMS or calls.</p>
+      <details>
+        <summary>Escalation matrix</summary>
+        <p class="small muted">The acknowledgement clock stops after a CSM acknowledges the case.</p>
+        @if (slaRules().length) {
+          <ul>
+            @for (rule of slaRules(); track rule.kind) {
+              <li>{{ rule.minutes === 0 ? 'On arrival' : 'After ' + rule.minutes + ' min' }} · {{ ruleLabel(rule.kind) }} · {{ audienceLabel(rule.audience) }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="small muted">Default timing: CSM on arrival, CSM reminder after 15 minutes, and next-level stakeholders after 30 minutes. This agent did not report configured timings.</p>
+        }
+      </details>
+      @for (item of cases; track item.caseId) {
+        <div class="row">
+          <strong>{{ item.caseId }}</strong>
+          <span>{{ item.source === 'email' ? 'Email' : 'Service Alert webhook' }}</span>
+          <span>{{ item.createdAt | date:'short' }}</span>
+          @switch (item.sla) {
+            @case ('acknowledged') { <span>Acknowledged {{ item.acknowledgedAt | date:'shortTime' }}</span> }
+            @case ('escalated') { <span class="tone-red">Next-level escalation due</span> }
+            @case ('reminder') { <span>CSM reminder due</span> }
+            @default { <span>Awaiting CSM acknowledgement</span> }
+          }
+          @if (caseLinks()) {
+            <a class="btn" [routerLink]="['/runs', item.caseId]">Open case / outbox</a>
+          }
+          @if (resolutionOrgId() !== null) {
+            <button class="btn" type="button" (click)="caseResolution.set(caseResolution() === item.caseId ? null : item.caseId)"
+                    [attr.aria-expanded]="caseResolution() === item.caseId">
+              {{ caseResolution() === item.caseId ? 'Close resolution' : 'Work on resolution' }}
+            </button>
+          }
+          @if (item.canReviewEmail) {
+            <button class="btn" type="button" [disabled]="loading()" (click)="reviewFollowup(item.caseId)">
+              Review follow-up email
+            </button>
+          }
+          @if (!item.acknowledgedAt) {
+            <button class="btn" type="button" [disabled]="loading()" (click)="acknowledge(item.caseId)">Acknowledge</button>
+          }
+        </div>
+      } @empty { <p>No email or Service Alert cases on this page.</p> }
+      @if (intakeTotal() !== null) {
+        <p class="small muted">{{ cases.length ? intakeOffset() + 1 : 0 }}–{{ intakeOffset() + cases.length }} of {{ intakeTotal() }} local cases</p>
+        @if (intakeOffset() > 0 || intakeOffset() + cases.length < intakeTotal()!) {
+          <div class="row">
+            <button class="btn" type="button" [disabled]="loading() || intakeOffset() === 0"
+              (click)="loadMoreIntake(intakeOffset() - intakePageSize)">Previous inbox page</button>
+            <button class="btn" type="button" [disabled]="loading() || intakeOffset() + intakePageSize >= intakeTotal()!"
+              (click)="loadMoreIntake(intakeOffset() + intakePageSize)">Next inbox page</button>
+          </div>
+        }
+      } @else if (cases.length >= intakePageSize) { <p class="small muted">This agent does not report the full inbox count.</p> }
+    </section>
+  }
+  @if (caseResolution(); as id) {
+    @if (resolutionOrgId(); as org) {
+      <app-case-resolution [caseId]="id" [orgName]="organisationName()" [orgId]="org" [request]="resolutionRequest"
+        (changed)="resolutionRevision.set(resolutionRevision() + 1)" />
+    }
+  }
+  @if (followupNotice()) { <p role="status">{{ followupNotice() }}</p> }
+  @if (followup(); as item) {
+    <section class="card" aria-label="Review customer follow-up">
+      <h2 class="h2">Follow-up email for {{ item.caseId }}</h2>
+      <p><strong>To:</strong> {{ item.draft.to }}</p>
+      <p><strong>Subject:</strong> {{ item.draft.subject }}</p>
+      <pre style="white-space: pre-wrap">{{ item.draft.body }}</pre>
+      @if (!item.draft.canSend) {
+        <p class="muted">Preview only. Outbound email has not been enabled for this portal.</p>
+      }
+      <div class="row">
+        <button class="btn btn-p" type="button" [disabled]="loading() || !item.draft.canSend"
+                (click)="sendFollowup()">Approve and send email</button>
+        <button class="btn" type="button" [disabled]="loading()" (click)="closeFollowup()">Close preview</button>
+      </div>
+    </section>
+  }
+  @if (connected()) {
+    <section class="card" aria-label="Product Support ticket register">
+      <div class="page-head">
+        <div>
+          <h2 class="h2">This month’s tickets</h2>
+          <p class="muted">{{ organisationName() }}</p>
+        </div>
+        <span class="chip tone-grey">Open · Assigned · Resolved</span>
+      </div>
+      @if (page(); as result) {
+        <p class="small muted">
+          {{ result.tickets.length ? result.offset + 1 : 0 }}–{{ result.offset + result.tickets.length }} of
+          {{ result.total }} tickets created this month (IST)
+        </p>
+        @if (result.tickets.length) {
+          <div style="overflow-x: auto">
+            <table style="width: 100%; text-align: left">
+              <thead><tr><th scope="col">Reference</th><th scope="col">Status</th><th scope="col">Updated</th></tr></thead>
+              <tbody>
+                @for (ticket of result.tickets; track ticket.id) {
+                  <tr>
+                    <td>{{ ticket.reference || ticket.id }}</td>
+                    <td><span class="chip" [class.tone-blue]="ticket.state === 'Open'">{{ ticket.state || 'Unknown status' }}</span></td>
+                    <td>{{ (ticket.updatedAt | date:'medium') || 'Not recorded' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else { <p>No Open, Assigned or Resolved tickets were created this month (IST).</p> }
+        @if (expanded()) {
+          <div class="row">
+            @if (result.offset > 0) {
+              <button class="btn" type="button" [disabled]="loading()" (click)="load(result.offset - ticketCap, true)">Previous batch</button>
+            }
+            @if (result.offset + ticketCap < result.total && result.offset + ticketCap <= maxOffset) {
+              <button class="btn" type="button" [disabled]="loading()" (click)="load(result.offset + ticketCap, true)">Next batch</button>
+            }
+            <button class="btn" type="button" [disabled]="loading()" (click)="load(result.offset)">Back to paged view</button>
+          </div>
+          @if (result.offset + ticketCap > maxOffset && result.offset + result.tickets.length < result.total) {
+            <p class="small muted">This agent limits how far the register can be paged.</p>
+          }
+        } @else if (result.offset > 0 || result.offset + result.limit < result.total) {
+          <div class="row">
+            <button class="btn" type="button" [disabled]="loading() || result.offset === 0"
+                    (click)="load(result.offset - result.limit)">Previous tickets</button>
+            <button class="btn" type="button" [disabled]="loading() || result.offset + result.limit >= result.total || result.offset + result.limit > maxOffset"
+                    (click)="load(result.offset + result.limit)">Next tickets</button>
+            <button class="btn" type="button" [disabled]="loading()" (click)="load(0, true)">
+              {{ result.total <= ticketCap ? 'Load all matching tickets' : 'Load first ' + ticketCap + ' matching tickets' }}
+            </button>
+          </div>
+          @if (result.offset + result.limit > maxOffset && result.offset + result.limit < result.total) {
+            <p class="small muted">This agent limits how far the register can be paged.</p>
+          }
+        }
+      }
+    </section>
+  }
+</div>

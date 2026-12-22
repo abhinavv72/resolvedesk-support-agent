@@ -1,0 +1,267 @@
+<div class="page">
+  <div class="page-head runs-heading">
+    <div>
+      <h1>Runs</h1>
+      <p class="muted small" style="margin: 4px 0 0">
+        Track agent cases and diagnoses from email, phone, portal chat and Service Alerts. <a href="https://platform.example.com/#/incidents/list"
+          target="_blank" rel="noopener noreferrer">Product Support tickets ↗</a>{{ svc.usingMocks ? ' Sample data.' : '' }}
+      </p>
+    </div>
+    <div class="shield-scene" aria-hidden="true">
+      <svg class="shield-base" viewBox="0 0 244 110" fill="none">
+        <defs>
+          <linearGradient id="rim"><stop stop-color="#8db8ff"/><stop offset=".48" stop-color="#3677ed"/><stop offset="1" stop-color="#91bfff"/></linearGradient>
+          <radialGradient id="glass"><stop stop-color="#85bfff"/><stop offset="1" stop-color="#eaf5ff"/></radialGradient>
+        </defs>
+        <ellipse cx="122" cy="87" rx="108" ry="21" stroke="#b4d1ff" stroke-dasharray="3 5"/>
+        <ellipse cx="122" cy="89" rx="78" ry="16" fill="#dceaff" stroke="#91bfff"/>
+        <path d="M60 80v7a62 13 0 0 0 124 0v-7" fill="url(#rim)"/>
+        <ellipse cx="122" cy="80" rx="62" ry="13" fill="url(#glass)" stroke="white" stroke-width="2"/>
+        <ellipse cx="122" cy="80" rx="45" ry="9" stroke="#70abff"/>
+        <g stroke="#8bb9ff" stroke-linejoin="round">
+          <path d="M54 77 30 62V39m160 38 24-15V39M69 92 38 98H12m163-6 31 6h26"/>
+          <g fill="#fff" stroke-width="3"><circle cx="30" cy="38" r="4"/><circle cx="214" cy="38" r="4"/></g>
+          <g fill="#1160fb"><circle cx="12" cy="98" r="3"/><circle cx="232" cy="98" r="3"/></g>
+        </g>
+        <path d="M43 45q79-55 158 0" stroke="#9bc2ff" stroke-dasharray="3 5"/>
+      </svg>
+      <div class="shield">
+        <i></i><i></i><i></i>
+        <svg viewBox="0 0 80 90" fill="none">
+          <path d="M40 2 75 15 40 45 5 15Z" fill="white" opacity=".16"/>
+          <path d="M40 45 75 15 72 49 40 88Z" fill="#0738ac" opacity=".18"/>
+          <path d="M40 8 69 19v23Q68 65 40 81 12 65 11 42V19Z" stroke="currentColor" stroke-opacity=".6" />
+          <path d="m25 43 10 10 20-22" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+    </div>
+    <button type="button" class="btn btn-p" (click)="toggleLog()" [attr.aria-expanded]="logOpen()">
+        {{ logOpen() ? 'Close form' : '＋ New case' }}
+      </button>
+  </div>
+
+  <app-case-preview />
+  <app-resolution-summary [organisations]="orgOptions()" [request]="resolutionRequest" />
+
+  <div class="metrics">
+    @for (item of metrics(); track item.label; let i = $index) {
+      <button type="button" class="card metric" [style.--i]="i"
+              [attr.aria-pressed]="bucket()?.join() === item.stages?.join()" (click)="bucket.set(item.stages)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <path [attr.d]="item.path"/>
+        </svg>
+        <div>{{ item.label }}
+          @if (loading()) { <strong class="skeleton"></strong> }
+          @else { <strong [countUp]="item.value"></strong> }
+        </div>
+      </button>
+    }
+  </div>
+
+  @if (week(); as w) {
+    <section class="card value-strip" aria-label="Last 7 days">
+      <span class="h2" style="margin: 0">Last {{ w.days }} days</span>
+      <span class="vs-item"><strong>{{ w.cases }}</strong>cases</span>
+      <span class="vs-item" title="Setup issues need no developer"><strong>{{ w.setup }}</strong>setup, no developer needed</span>
+      <span class="vs-item"><strong>{{ w.code }}</strong>code fixes</span>
+      @if (w.firstReplyMins !== null) { <span class="vs-item"><strong>{{ duration(w.firstReplyMins) }}</strong>to first reply</span> }
+      @if (w.resolvedMins !== null) { <span class="vs-item"><strong>{{ duration(w.resolvedMins) }}</strong>to resolve</span> }
+      @if (bugCauses(w); as causes) { <span class="vs-item muted small">Bugs: {{ causes }}</span> }
+    </section>
+  }
+
+  @if (logOpen()) {
+    <section class="card" aria-label="Log a client issue">
+      <div class="page-head" style="margin-bottom: 12px">
+        <h2 class="h2" style="margin: 0">Log a client issue</h2>
+        <span class="muted small">Paste an email to split sender, subject, date and body automatically.</span>
+      </div>
+      <div class="row" style="margin-bottom: 12px; gap: 12px">
+        <label class="field">
+          Channel
+          <select class="btn" [value]="logChannel()" (change)="logChannel.set($any($event.target).value)">
+            <option value="email">Email</option>
+            <option value="phone">Phone</option>
+          </select>
+        </label>
+        <label class="field">
+          Organisation
+          <select class="btn" [value]="logOrgId()" (change)="pickOrg(+$any($event.target).value)">
+            @for (o of orgOptions(); track o.id) {
+              <option [value]="o.id" [selected]="o.id === logOrgId()">{{ o.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="field" style="flex: 1; min-width: 200px">
+          Reporter
+          <input class="input" type="text" placeholder="e.g. Site admin"
+                 [value]="logReporter()" (input)="logReporter.set($any($event.target).value)" />
+        </label>
+        <label class="field">
+          Demo case
+          <select class="btn" [value]="logDemo()" (change)="logDemo.set($any($event.target).value)">
+            <option value="">None</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C (fixable bug)</option>
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        {{ logChannel() === 'email' ? 'Pasted email or summary' : 'Phone summary' }}
+        <textarea class="input" rows="5"
+                  [placeholder]="'From: Site Admin <site@example.com>\nSubject: Same reminder many times\nSent: 12 Dec 2026\n\nDescribe the issue...'"
+                  [value]="logText()" (input)="onLogTextInput($any($event.target).value)"></textarea>
+      </label>
+      <label class="field" style="margin-top: 8px">
+        Steps to reproduce <span class="muted small">(optional, one per line; the investigation reads them first)</span>
+        <textarea class="input" rows="3" [placeholder]="'Log in as the approver\nOpen Work Order V2\nRe-request order WO-1042'"
+                  [value]="logSteps()" (input)="logSteps.set($any($event.target).value)"></textarea>
+      </label>
+
+      @if (emailSplit(); as em) {
+        <div class="email-preview">
+          <div class="row" style="margin-bottom: 6px">
+            <span class="chip tone-blue">Email parsed</span>
+            @if (em.fromName) { <span class="chip tone-grey">From: {{ em.fromName }}</span> }
+            @if (em.sent) { <span class="chip tone-grey">Sent: {{ em.sent }}</span> }
+          </div>
+          <div class="small"><strong>Subject:</strong> {{ em.subject }}</div>
+          @if (em.body) {
+            <div class="muted small" style="margin-top: 4px">{{ em.body }}</div>
+          }
+        </div>
+      }
+
+      @if (createError()) {
+        <div class="small tone-red" style="margin-top: 10px; padding: 8px 10px; border-radius: 8px" role="alert">
+          {{ createError() }}
+        </div>
+      }
+
+      <div class="row" style="margin-top: 12px">
+        @if (logChannel() === 'email') {
+          <button type="button" class="btn" (click)="splitPastedEmail()" [disabled]="!logText().trim() || splitting()">
+            {{ splitting() ? 'Splitting…' : 'Split email fields' }}
+          </button>
+        }
+        <button type="button" class="btn btn-p" (click)="submitIssue()" [disabled]="creating() || !logText().trim()">
+          {{ creating() ? 'Creating…' : 'Create case' }}
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (error()) {
+    <div class="card small" role="alert">Can't reach the agent service. Showing the last list we had.</div>
+  }
+
+  <div class="card flush">
+    <div class="row tools">
+      <label class="field search">Search cases
+        <input class="input" type="search" placeholder="Ticket, client or module" [value]="query()" (input)="query.set($any($event.target).value)">
+      </label>
+      <label class="field">
+        Client
+        <select class="btn" [value]="client()" (change)="client.set($any($event.target).value)">
+          <option value="">All clients</option>
+          @for (c of clients(); track c) {
+            <option [value]="c">{{ c }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Channel
+        <select class="btn" [value]="channel()" (change)="channel.set($any($event.target).value)">
+          <option value="">All channels</option>
+          @for (ch of channels; track ch.value) {
+            <option [value]="ch.value">{{ ch.label }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Status
+        <select class="btn" [value]="status()" (change)="status.set($any($event.target).value)">
+          <option value="">All statuses</option>
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ s }}</option>
+          }
+        </select>
+      </label>
+      <button type="button" class="btn reset-filters"
+              [disabled]="!query() && !client() && !channel() && !status() && !bucket()"
+              (click)="query.set(''); client.set(''); channel.set(''); status.set(''); bucket.set(null)">
+        Clear filters
+      </button>
+    </div>
+    <div class="scroll-x">
+    <table class="t cases">
+      <thead>
+        <tr>
+          <th scope="col" style="width: 12%">Ticket</th>
+          <th scope="col" style="width: 15%">Client</th>
+          <th scope="col" style="width: 25%">Module</th>
+          <th scope="col" style="width: 18%">Status</th>
+          <th scope="col" style="width: 12%">Confidence</th>
+          <th scope="col" style="width: 10%">Updated</th>
+          <th scope="col" style="width: 8%"><span class="visually-hidden">Open</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track r.caseId; let i = $index) {
+          @let st = statusOf(r);
+          @let cf = conf(r);
+          <tr [style.--i]="i > 5 ? 5 : i">
+            <th scope="row">
+              {{ r.ticketId ?? r.ticketRef ?? r.caseId }}
+              <div class="muted small" style="font-weight: 400">{{ channelLabel(r.intake.channel) }}{{ r.ticketId ? ' · ' + r.caseId : '' }}</div>
+            </th>
+            <td>{{ svc.orgName(r) }}</td>
+            <td>
+              {{ module(r) }}
+              @if (r.relatedOrgs) {
+                <div><span class="chip tone-amber small" title="Earlier cases from other organisations look the same">Seen in {{ r.relatedOrgs }} other org{{ r.relatedOrgs > 1 ? 's' : '' }}</span></div>
+              }
+              @if (r.devReplied) {
+                <div><span class="chip tone-violet small" title="A developer answered; the client has not been updated since">Developer replied</span></div>
+              }
+            </td>
+            <td><span class="chip tone-{{ r.stage === 'done' ? 'green' : st.tone }}">{{ st.label }}</span></td>
+            <td>
+              @if (cf) {
+                <span class="chip tone-{{ confidenceTone(cf) }}">{{ cap(cf) }}</span>
+              } @else {
+                <span class="muted">–</span>
+              }
+            </td>
+            <td class="muted">{{ shortTime(r.updatedAt) }}</td>
+            <td><a class="btn" [routerLink]="['/runs', r.caseId]" [attr.aria-label]="'Open ' + (r.ticketRef ?? r.caseId)">Open</a></td>
+          </tr>
+        } @empty {
+          @if (loading()) {
+            @for (n of [1,2,3,4]; track n) {
+              <tr><td colspan="7"><div class="skeleton" aria-label="Loading cases"></div></td></tr>
+            }
+          } @else if (!error()) {
+            <tr><td colspan="7" class="empty">
+              @if (svc.runs().length) { No matches. Try another search or clear your filters. }
+              @else { No cases yet. Choose New case to log the first one. }
+            </td></tr>
+          }
+        }
+      </tbody>
+    </table>
+    </div>
+  </div>
+      @if (agent(); as a) {
+        <div class="row small" style="margin-top: 6px; gap: 6px" aria-label="Agent status">
+          <span class="chip tone-{{ a.engine.realProvider ? 'green' : 'amber' }}" title="What reads the issue and plans the search">Brain: {{ engineLabel(a) }}</span>
+          <span class="chip tone-{{ a.codeSearch.ready ? 'green' : 'red' }}">Code search {{ a.codeSearch.ready ? '@' + a.codeSearch.ref : 'off' }}</span>
+          <span class="chip tone-{{ a.tracker ? 'green' : 'grey' }}">IssueTracker {{ a.tracker ? 'on' : 'off' }}</span>
+          <span class="chip tone-{{ a.autopilot.enabled ? 'green' : 'grey' }}">Autopilot {{ a.autopilot.enabled ? 'on' : 'off' }}{{ a.autopilot.enabled && a.autopilot.fixConfigured ? ' · fixes' : '' }}</span>
+          <span class="chip tone-{{ a.autopilot.email ? 'green' : 'amber' }}">Email out {{ a.autopilot.email ? 'on' : 'off (kept in outbox)' }}</span>
+          <span class="chip tone-{{ a.emailIn.webhook || a.emailIn.imap ? 'green' : 'grey' }}">Email in {{ a.emailIn.imap ? 'IMAP' : a.emailIn.webhook ? 'webhook' : 'off' }}</span>
+          @if (a.platformMode === 'mock') { <span class="chip tone-grey">mock Platform</span> }
+        </div>
+      }
+</div>

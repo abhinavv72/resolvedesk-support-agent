@@ -1,0 +1,4 @@
+# Only needed when LLM_PROVIDER is openai or gemini. Fixture mode needs none of these.
+python-dotenv
+openai
+google-genai

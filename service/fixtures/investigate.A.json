@@ -1,0 +1,19 @@
+{
+  "queries": [
+    {
+      "tool": "runbook",
+      "query": "Work Order V2 recurring pending reminder timer queue checks",
+      "reason": "Find the documented verification steps for a missing repeat reminder."
+    },
+    {
+      "tool": "code",
+      "query": "SchedulerService pending recurring reminder scheduling",
+      "reason": "Locate the timer code responsible for repeating pending reminders."
+    },
+    {
+      "tool": "tracker",
+      "query": "WP/NW/OPS/26/00041 missing recurring reminder",
+      "reason": "Check for a matching prior incident if available."
+    }
+  ]
+}

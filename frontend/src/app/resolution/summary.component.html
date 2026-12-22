@@ -1,0 +1,87 @@
+<section class="card resolution" aria-label="CSM resolution summary">
+  <div class="page-head">
+    <div>
+      <h2 class="h2">CSM resolution summary</h2>
+      <p class="muted">Measured support outcomes, not agent run status.</p>
+    </div>
+    <button class="btn" type="button" [attr.aria-expanded]="opened()" (click)="opened.set(!opened())">
+      {{ opened() ? 'Hide resolution summary' : 'View resolution summary' }}
+    </button>
+  </div>
+  @if (opened()) {
+    @if (currentOrg(); as org) {
+      <form (submit)="$event.preventDefault(); apply(module.value, category.value, from.value, until.value, type.value)">
+        <div class="resolution-filters">
+          <label class="field">Organisation
+            <select class="input" [value]="org.id" (change)="pickedOrg.set(+$any($event.target).value)">
+              @for (option of organisations(); track option.id) {
+                <option [value]="option.id" [selected]="option.id === org.id">{{ option.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">Module
+            <input class="input" #module maxlength="120" placeholder="Exact module name" />
+          </label>
+          <label class="field">Issue category
+            <select class="input" #category>
+              <option value="">All categories</option>
+              @for (option of categoryOptions; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+            </select>
+          </label>
+          <label class="field">Created on or after<input class="input" #from type="date" /></label>
+          <label class="field">Created on or before<input class="input" #until type="date" /></label>
+          <label class="field">Resolution type
+            <select class="input" #type>
+              <option value="">All outcomes</option>
+              <option value="csm">CSM self-resolved</option>
+              <option value="developer">Resolved with developer escalation</option>
+              <option value="unresolved">Not resolved</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <button class="btn btn-p" type="submit" [disabled]="loading()">Apply filters</button>
+          <button class="btn" type="button" [disabled]="loading()" (click)="refresh()">Refresh metrics</button>
+        </div>
+      </form>
+    } @else {
+      <p class="muted">Sign in with access to an organisation to view its resolution records.</p>
+    }
+    @if (loading()) { <p role="status">Loading resolution metrics.</p> }
+    @if (error()) { <p class="tone-red" role="alert">{{ error() }}</p> }
+    @if (result(); as metrics) {
+      @if (!metrics.totalCases) {
+        <p role="status">No support cases match these filters. Demo presets and cancelled cases are excluded.</p>
+      } @else {
+        <dl class="summary-metrics" aria-label="Measured outcomes">
+          <div><dt>Customer cases</dt><dd>{{ metrics.totalCases }}</dd></div>
+          <div><dt>Verified resolutions</dt><dd>{{ metrics.resolvedCases }}</dd></div>
+          <div><dt>Resolved by CSM</dt><dd>{{ metrics.csmResolvedCases }}</dd></div>
+          <div><dt>Cases with developer escalation</dt><dd>{{ metrics.developerInterventionCases }}</dd></div>
+          <div><dt>CSM self-resolution rate</dt><dd>{{ metrics.selfResolutionRate === null ? 'Not measured' : (metrics.selfResolutionRate | number:'1.0-1') + '%' }}</dd></div>
+          <div><dt>Duplicate tickets avoided</dt><dd>{{ metrics.duplicateTicketsAvoided }}</dd></div>
+          <div><dt>Avg. time to acknowledge</dt><dd>{{ minutes(metrics.averageAcknowledgementMinutes) }}</dd></div>
+          <div><dt>Avg. time to resolve</dt><dd>{{ minutes(metrics.averageResolutionMinutes) }}</dd></div>
+          <div><dt>Avg. elapsed after developer escalation</dt><dd>{{ minutes(metrics.averageDeveloperResolutionMinutes) }}</dd></div>
+          <div><dt>Acknowledgement SLA breaches</dt><dd>{{ metrics.slaBreaches }}</dd></div>
+          <div><dt>Reopened cases</dt><dd>{{ metrics.reopenedCases }}</dd></div>
+        </dl>
+        <p class="muted small">Self-resolution rate uses verified resolutions as its denominator. Developer elapsed time is not active developer effort. Estimated savings are not shown.</p>
+        <div class="resolution-filters">
+          <div>
+            <h3 class="h2">Cases by module</h3>
+            <ul class="steps">
+              @for (entry of metrics.modules; track entry.name) { <li>{{ entry.name }}: {{ entry.total }}</li> }
+            </ul>
+          </div>
+          <div>
+            <h3 class="h2">Cases by diagnosis</h3>
+            <ul class="steps">
+              @for (entry of metrics.categories; track entry.name) { <li>{{ categoryLabel(entry.name) }}: {{ entry.total }}</li> }
+            </ul>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>

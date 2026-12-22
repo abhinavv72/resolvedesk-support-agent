@@ -1,0 +1,29 @@
+# secrets
+.env
+*.env
+service/.env
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+# data
+*.db
+*.sqlite
+# node / angular
+node_modules/
+dist/
+.angular/
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# runtime data
+service/data/
+service/uploads/
+*.log
+
+# Local Platform log files the agent searches (LOGS_DIR): real data, never committed
+/logs/

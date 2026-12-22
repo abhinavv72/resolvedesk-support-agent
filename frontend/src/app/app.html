@@ -1,0 +1,61 @@
+<div class="safety-scene" aria-hidden="true">
+  <div class="floor"></div>
+  <div class="orbit orbit-left"><i></i><i></i><i></i></div>
+  <div class="orbit orbit-right"><i></i><i></i><i></i></div>
+</div>
+<div class="layout">
+  <nav class="side" aria-label="Main">
+    <div class="brand">ResolveDesk</div>
+    @if (session.isCsm()) {
+      <a class="nav-item" routerLink="/runs" routerLinkActive="active">Runs</a>
+      <a class="nav-item" routerLink="/queue" routerLinkActive="active" title="Ranked CSM ticket worklist">Queue</a>
+    } @else if (session.me()) {
+      <a class="nav-item" routerLink="/chat" routerLinkActive="active">Support chat</a>
+    }
+    @if (session.isCsm() || !session.me()) {
+      <a class="nav-item" routerLink="/product-support" routerLinkActive="active" title="Ticket register and local email intake">Product Support</a>
+    }
+    @if (session.isCsm()) {
+      <button class="btn speaker" type="button" aria-label="Case sounds" [attr.aria-pressed]="sounds.enabled()"
+        [title]="sounds.enabled() ? 'Mute case sounds' : 'Enable case sounds'" (click)="sounds.toggle()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 9h4l6-5v16l-6-5H3z"/>
+          <path [attr.d]="sounds.enabled() ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m0-6-6 6'"/>
+        </svg>
+        Sound {{ sounds.enabled() ? 'on' : 'off' }}
+      </button>
+    }
+    <div class="env">
+      @if (session.me(); as me) {
+        <div class="who">Signed in · {{ me.role === 'csm' ? 'CSM' : 'Client' }}</div>
+      }
+      @if (session.sandboxConnected()) {
+        <button class="btn" type="button" (click)="signOutSandbox()">Sign out</button>
+        <div>API key session</div>
+      } @else {
+    <label class="demo">
+        <span>Demo user</span>
+        <select [value]="session.demoUser()" (change)="switchUser($any($event.target).value)">
+          <option value="csm">CSM</option>
+          <option value="client">Client</option>
+        </select>
+      </label>
+      <div>Runs and chat: demo mode{{ mocks ? ' · sample data' : '' }}</div>
+      }
+    </div>
+  </nav>
+  @if (session.isCsm()) {
+    <div role="status" class="feedback no-print">
+      @if (sounds.notice(); as notice) {
+        <div class="cue" [class.problem]="notice.problem">
+          <span aria-hidden="true"></span>{{ notice.text }}
+        </div>
+      }
+    </div>
+  }
+  <main class="main">
+    <div class="wrap">
+      <router-outlet />
+    </div>
+  </main>
+</div>

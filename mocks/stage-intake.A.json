@@ -1,0 +1,51 @@
+{
+  "caseId": "SC-0001",
+  "orgId": 9001,
+  "stage": "intake",
+  "version": 1,
+  "title": "Approver not receiving Work Order reminders",
+  "intake": {
+    "reporter": "Site admin",
+    "channel": "phone",
+    "onBehalfOf": true,
+    "text": "Client called. Their approver stopped getting Work Order reminders. Not sure since when.",
+    "createdAt": "2026-12-11T10:00:00+05:30"
+  },
+  "issue": {
+    "module": "Work Order V2",
+    "surface": "portal",
+    "role": "approver",
+    "issueType": "bug",
+    "severity": "Medium",
+    "symptom": "",
+    "expected": "",
+    "actual": "",
+    "steps": [],
+    "errorText": "",
+    "recordRef": null,
+    "keywords": []
+  },
+  "messages": [
+    {
+      "id": "m1",
+      "author": "client",
+      "visibility": "client",
+      "onBehalfOf": true,
+      "text": "Client called. Their approver stopped getting Work Order reminders. Not sure since when.",
+      "at": "2026-12-11T10:00:00+05:30"
+    }
+  ],
+  "timeline": [
+    {
+      "stage": "intake",
+      "status": "done",
+      "detail": "Phone report received",
+      "at": "2026-12-11T10:00:00+05:30"
+    }
+  ],
+  "questions": [],
+  "evidence": [],
+  "diagnosis": null,
+  "report": null,
+  "error": null
+}

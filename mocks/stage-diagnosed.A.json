@@ -1,0 +1,179 @@
+{
+  "caseId": "SC-0001",
+  "orgId": 9001,
+  "stage": "diagnosed",
+  "version": 1,
+  "title": "Approver not receiving Work Order reminders",
+  "intake": {
+    "reporter": "Site admin",
+    "channel": "phone",
+    "onBehalfOf": true,
+    "text": "Client called. Their approver stopped getting Work Order reminders. Not sure since when.",
+    "createdAt": "2026-12-11T10:00:00+05:30"
+  },
+  "issue": {
+    "module": "Work Order V2",
+    "surface": "portal",
+    "role": "approver",
+    "issueType": "bug",
+    "severity": "Medium",
+    "symptom": "Approver stopped receiving recurring pending-approval reminders",
+    "expected": "A reminder every N minutes while the order waits for the approver",
+    "actual": "The first notification arrived, then nothing while the order stayed pending",
+    "steps": [
+      "Order was awaiting approval",
+      "First notification arrived",
+      "No later reminder was noticed"
+    ],
+    "errorText": "",
+    "recordRef": "WP/NW/OPS/26/00041",
+    "keywords": [
+      "reminder",
+      "recurring",
+      "repeat",
+      "Work Order V2",
+      "timer",
+      "pending"
+    ]
+  },
+  "messages": [
+    {
+      "id": "m1",
+      "author": "client",
+      "visibility": "client",
+      "onBehalfOf": true,
+      "text": "Client called. Their approver stopped getting Work Order reminders. Not sure since when.",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "id": "m2",
+      "author": "copilot",
+      "visibility": "internal",
+      "onBehalfOf": false,
+      "text": "Triage identified a recurring reminder issue; the CSM answered both questions.",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "id": "m3",
+      "author": "csm",
+      "visibility": "client",
+      "onBehalfOf": true,
+      "text": "The reminder. Order still pending after 30 minutes.",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "id": "m4",
+      "author": "csm",
+      "visibility": "client",
+      "onBehalfOf": true,
+      "text": "WP/NW/OPS/26/00041",
+      "at": "2026-12-11T10:00:00+05:30"
+    }
+  ],
+  "timeline": [
+    {
+      "stage": "intake",
+      "status": "done",
+      "detail": "Phone report received",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "stage": "triage",
+      "status": "done",
+      "detail": "Bug · Work Order V2",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "stage": "needs_input",
+      "status": "done",
+      "detail": "Two clarifying questions sent to the CSM",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "stage": "investigating",
+      "status": "done",
+      "detail": "Checking timer code, runbook, and available incident history",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "stage": "diagnosed",
+      "status": "done",
+      "detail": "Low confidence; no cause established",
+      "at": "2026-12-11T10:00:00+05:30"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "round": 1,
+      "text": "Was the first message the “still awaiting your action” reminder or the “status changed” message?",
+      "why": "The message type distinguishes a recurring reminder from a status notification.",
+      "suggestedAnswer": "Reminder or status changed",
+      "answer": "The reminder. Order still pending after 30 minutes."
+    },
+    {
+      "id": "q2",
+      "round": 1,
+      "text": "What is the order number?",
+      "why": "The order reference is needed to check its timer queue.",
+      "suggestedAnswer": "WP/NW/OPS/26/00041",
+      "answer": "WP/NW/OPS/26/00041"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "runbook",
+      "outcome": "found",
+      "ref": "docs/runbooks/qa-guide-work-order-recurring-reminders.md@a1b2c3d#L20-L36",
+      "excerpt": "Recurring reminder checks include the pending state and timer queue.",
+      "claim": "The runbook identifies the timer queue as a useful verification point.",
+      "internalOnly": true
+    },
+    {
+      "id": "e2",
+      "kind": "code",
+      "outcome": "found",
+      "ref": "FieldDesk/Platform.Scheduler/Services/SchedulerService.cs@a1b2c3d#L987-L1013",
+      "excerpt": "Pending reminders are scheduled by the timer engine.",
+      "claim": "The code location is relevant to recurring reminders.",
+      "internalOnly": true
+    },
+    {
+      "id": "e3",
+      "kind": "tracker",
+      "outcome": "denied",
+      "ref": "IssueTracker search for WP/NW/OPS/26/00041",
+      "excerpt": "",
+      "claim": "IssueTracker record was not checked.",
+      "internalOnly": true
+    }
+  ],
+  "diagnosis": {
+    "outcome": "low_confidence",
+    "confidence": "low",
+    "checklist": {
+      "stepsClear": true,
+      "codeLocation": true,
+      "trackerMatch": false,
+      "configSupports": null,
+      "sourcesAgree": false
+    },
+    "rootCause": null,
+    "hypotheses": [
+      {
+        "statement": "A timer queue or reminder rule issue may explain the missing repeat; evidence is insufficient to identify a cause.",
+        "evidenceIds": [
+          "e1",
+          "e2"
+        ]
+      }
+    ],
+    "nextAction": {
+      "owner": "Engineering",
+      "action": "Check the order's timer queue rows and the organisation's reminder rule"
+    }
+  },
+  "report": null,
+  "error": null
+}

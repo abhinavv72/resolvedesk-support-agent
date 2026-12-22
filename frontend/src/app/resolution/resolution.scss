@@ -1,0 +1,46 @@
+.resolution {
+  margin-block: 1rem;
+}
+.resolution-form,
+.steps,
+.resolution details,
+.resolution-actions {
+  margin-block: .9rem;
+}
+.resolution-form {
+  display: grid;
+  gap: .6rem;
+}
+.steps li {
+  margin-block: .65rem;
+  padding-inline-start: .2rem;
+}
+.steps p {
+  margin-block: .3rem;
+}
+.wrap {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.resolution-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .65rem;
+  margin-block: .75rem;
+}
+.summary-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .65rem;
+  margin-block: 1rem;
+}
+.summary-metrics div {
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  padding: .7rem;
+}
+.summary-metrics dd {
+  margin: .25rem 0 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+}

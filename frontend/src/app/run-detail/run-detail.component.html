@@ -1,0 +1,1271 @@
+@let r = run();
+@if (!r) {
+  <div class="page">
+    <a class="btn btn-link" routerLink="/runs">← All runs</a>
+    <div class="card empty">
+      {{ loadFailed() ? "Couldn't load this run. Check that the agent service is running." : 'Loading run…' }}
+      @if (loadFailed()) {
+        <button type="button" class="btn" (click)="reload()">Retry loading</button>
+      }
+    </div>
+  </div>
+} @else {
+  <div class="page">
+    <section class="demo-strip investigation no-print" aria-label="ResolveDesk agent">
+      <div class="stack" aria-hidden="true" [class.playing]="['intake','triage','investigating'].includes(r.stage)">
+        <i></i><i></i><i></i>
+      </div>
+      <div class="demo-title" aria-live="polite">
+        <strong>ResolveDesk agent · {{ status()!.label }}</strong>
+        @if (r.timeline.length) {
+          <small>{{ r.timeline[r.timeline.length - 1].detail }}</small>
+        }
+      </div>
+      @if (r.diagnosis) { <span class="chip tone-{{ confidenceTone(r.diagnosis.confidence) }}">{{ cap(r.diagnosis.confidence) }} confidence</span> }
+    </section>
+    @if (loadFailed()) {
+      <div class="card small tone-amber no-print" role="alert">
+        Updates paused. Showing the last saved case.
+        <button type="button" class="btn" (click)="reload()">Retry loading</button>
+      </div>
+    }
+    <div class="page-head top">
+      <div>
+        <a class="btn btn-link no-print" routerLink="/runs">← All runs</a>
+        <h1 style="margin-top: 4px; font-size: 24px">{{ r.ticketRef ?? r.caseId }} · {{ r.title }}</h1>
+        <div class="row" style="margin-top: 8px">
+          <span class="chip tone-grey">{{ orgName() }}</span>
+          <span class="chip tone-grey">{{ channelLabel(r.intake.channel) }}</span>
+          @if (r.ticketId) {
+            <span class="chip tone-blue">Ticket {{ r.ticketId }}{{ r.ticketId.startsWith('SA-MOCK-') ? ' · mock Platform' : '' }}</span>
+          }
+          @if (r.issue) {
+            <span class="chip tone-grey">{{ r.issue.module }}</span>
+          }
+          @if (r.diagnosis; as d) {
+            <span class="chip tone-{{ confidenceTone(d.confidence) }}">
+              {{ d.outcome === 'low_confidence' ? 'Low confidence' : outcomeLabels[d.outcome] + ' · ' + cap(d.confidence) + ' confidence' }}
+            </span>
+          }
+          <span class="chip tone-{{ status()!.tone }}" aria-live="polite">{{ status()!.label }}</span>
+        </div>
+      </div>
+      <div class="row no-print">
+        <label class="small muted row" style="gap: 6px">
+          Version
+          <select class="btn" [attr.aria-label]="'Version'" [value]="selectedVersion() ?? latestVersion()"
+                  (change)="selectVersion(+$any($event.target).value)">
+            @for (v of versions(); track v; let first = $first) {
+              <option [value]="v">v{{ v }}{{ first ? ' (latest)' : '' }}</option>
+            }
+          </select>
+        </label>
+        @if (canReanalyse()) {
+          <button type="button" class="btn" (click)="reanalyse()" [disabled]="reanalysing()">
+            {{ reanalysing() ? 'Re-analysing…' : 'Re-analyse' }}
+          </button>
+        }
+        <button type="button" class="btn" (click)="followUp()" [disabled]="!!busy() || !r.report?.clientMd">Draft reply</button>
+        @if (r.report?.clientMd && (r.stage === 'done' || r.stage === 'change_request')) {
+          <button type="button" class="btn" (click)="sendUpdate()" [disabled]="!!busy()"
+                  [title]="r.replyTo ? 'Publish to the client and email ' + r.replyTo : 'Publish where the client sees it'">
+            {{ busy() === 'update' ? 'Publishing...' : updateSent() ? 'Send update again' : (r.replyTo ? 'Send update to client (email)' : 'Send update to client') }}
+          </button>
+        }
+        <button type="button" class="btn" (click)="openDev('map')" [attr.aria-expanded]="!!devView()"
+                title="Live map of what the agent did, plus the full diagnosis">
+          Developer view
+        </button>
+        @if (chat(); as c) {
+          <button type="button" class="btn" (click)="openChat()" [attr.aria-expanded]="chatOpen()"
+                  title="What the client and the support bot said to each other">
+            Chat summary · {{ c.counts.client + c.counts.bot + c.counts.csm }}
+          </button>
+        }
+        @if (r.report?.internalMd) {
+        <button type="button" class="btn btn-p" (click)="showReport()" [disabled]="!r.report?.internalMd"
+                [attr.aria-expanded]="panel() === 'report'">
+          {{ panel() === 'report' ? 'Hide report' : 'View report' }}
+        </button>
+        }
+      </div>
+    </div>
+
+    @if (isHistorical()) {
+      <div class="card small tone-amber no-print" role="status">
+        Viewing version v{{ selectedVersion() }} (read-only).
+        <button type="button" class="btn-link" style="margin-left: 8px" (click)="selectVersion(latestVersion())">
+          Back to latest (v{{ latestVersion() }})
+        </button>
+      </div>
+    }
+
+    @if (r.error) {
+      <div class="card small tone-red" role="alert">{{ r.error }}</div>
+    }
+    @if (busy() || sending()) { <p role="status">Working on your request...</p> }
+    @if (notice(); as n) {
+      <div class="card small tone-blue row" role="status" style="justify-content: space-between">
+        <span>{{ n }}</span>
+        <button type="button" class="btn btn-link small" (click)="notice.set(null)">Dismiss</button>
+      </div>
+    }
+
+    @if (r.intake.text) {
+      <section class="card" aria-label="Full reported description">
+        <h2 class="h2">Reported description</h2>
+        <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ r.intake.text }}</p>
+      </section>
+    }
+
+    @if (!isHistorical() && r.recommendedAction; as action) {
+      <section class="card csm-next-action" aria-label="Recommended next action" [attr.data-route]="action.route">
+        <p class="small muted csm-next-label">Recommended next action</p>
+        <h2 class="h2 csm-next-title">{{ action.title }}</h2>
+        <p><strong>Why:</strong> {{ action.why }}</p>
+        @if (action.unverified.length) {
+          <p><strong>Still to verify:</strong> {{ action.unverified.join('; ') }}</p>
+        }
+        @if (action.evidenceIds.length || action.relatedCaseId) {
+          <p class="small muted">
+            @if (action.evidenceIds.length) { <span>Evidence: {{ action.evidenceIds.join(', ') }}</span> }
+            @if (action.relatedCaseId; as matchedCase) {
+              @if (action.evidenceIds.length) { <span aria-hidden="true"> · </span> }
+              <span>Related case: {{ matchedCase }}</span>
+            }
+          </p>
+        }
+      </section>
+    }
+
+    @if (!isHistorical()) {
+      <app-csm-panel [run]="r" (changed)="refresh()" (notice)="notice.set($event)" />
+    }
+
+    @if (!isHistorical() && r.stage !== 'cancelled') {
+      <app-case-resolution [caseId]="r.caseId" [orgName]="orgName()" [orgId]="r.orgId"
+        [request]="resolutionRequest" [sourceVersion]="r.version + ':' + r.stage"
+        [clientResponse]="r.report?.clientMd ?? null" (changed)="refresh()" />
+    }
+
+    <section class="card journey" aria-label="What is happening on this case">
+      @if (nowLine(); as now) {
+        <div class="journey-now tone-{{ now.tone }}" aria-live="polite">
+          <span class="journey-now-dot" [class.pulsing]="now.tone === 'violet'" aria-hidden="true"></span>
+          <div>
+            <strong>{{ now.title }}</strong>
+            <span>{{ now.text }}</span>
+          </div>
+        </div>
+      }
+
+      <ol class="journey-steps">
+        @for (p of journey(); track p.key; let i = $index) {
+          <li class="js-{{ p.state }}" [attr.aria-current]="p.state === 'current' || p.state === 'waiting' ? 'step' : null">
+            <span class="js-dot" aria-hidden="true">
+              @switch (p.state) {
+                @case ('done') { ✓ }
+                @case ('failed') { ✗ }
+                @case ('skipped') { – }
+                @case ('waiting') { ⏸ }
+                @default { {{ i + 1 }} }
+              }
+            </span>
+            <span class="js-title">{{ p.title }}</span>
+            @if (p.note) { <span class="js-note">{{ p.note }}</span> }
+            @if (p.at && p.state !== 'skipped') { <span class="js-time">{{ p.at }}</span> }
+          </li>
+        }
+      </ol>
+
+      @if (sources().length) {
+        <div class="journey-sources">
+          <span class="small muted">Sources</span>
+          @for (s of sources(); track s.name) {
+            @if (s.found) {
+              <span class="src src-found" [title]="s.found + ' item(s) found'">✓ {{ s.name }} · {{ s.found }} found</span>
+            } @else if (s.searched) {
+              <span class="src src-empty" title="Searched, nothing matched">○ {{ s.name }} · nothing found</span>
+            } @else {
+              <span class="src src-blocked" [title]="'Not checked: ' + s.blocked">✗ {{ s.name }} · not checked</span>
+            }
+          }
+        </div>
+        @if (blockedSources().length) {
+          <details class="journey-why small">
+            <summary>Why some sources were not checked</summary>
+            <ul>
+              @for (s of blockedSources(); track s.name) {
+                <li><strong>{{ s.name }}:</strong> {{ s.blocked }}</li>
+              }
+            </ul>
+          </details>
+        }
+      }
+    </section>
+
+    @if (showReproduction()) {
+      <section class="card no-print" aria-label="Reproduce with AI">
+        <div class="row" style="justify-content: space-between">
+          <h2 class="h2" style="margin: 0">Reproduce with AI <small>· database check, read only</small></h2>
+          <button type="button" class="btn" [disabled]="busy() !== null" (click)="reproduce()">
+            {{ busy() === 'reproduce' ? 'Checking…' : r.reproduction ? 'Check again' : 'Check the database' }}
+          </button>
+        </div>
+        @if (r.reproduction; as p) {
+          <div role="status">
+            @switch (p.verdict) {
+              @case ('reproduced') { <p class="card small tone-red"><strong>Reproduced.</strong> {{ p.summary }}</p> }
+              @case ('not_reproduced') { <p class="card small tone-green"><strong>Not reproduced.</strong> {{ p.summary }}</p> }
+              @default { <p class="card small tone-amber"><strong>Could not test.</strong> {{ p.summary }}</p> }
+            }
+          </div>
+          @if (p.checks.length) {
+            <ul class="small">
+              @for (c of p.checks; track $index) {
+                <li>
+                  <strong>{{ c.name }}</strong> ({{ c.outcome === 'problem' ? 'problem' : c.outcome === 'fine' ? 'looks right' : 'note' }}):
+                  {{ c.detail }}
+                </li>
+              }
+            </ul>
+          }
+          <p class="small muted">
+            {{ p.module ?? 'Module not clear' }}{{ p.moduleSource === 'csm_selected' ? ' (selected by CSM)' : '' }}{{ p.recordRef ? ' · ' + p.recordRef : '' }} · checked {{ p.checkedAt | date: 'd MMM, HH:mm' }}
+          </p>
+          @if (p.supportedModules?.length) {
+            <details [open]="p.verdict === 'could_not_test'">
+              <summary>Provide details and retry</summary>
+              <form class="row" (submit)="$event.preventDefault(); reproduce(checkModule.value, checkRecord.value, checkObservation.value)">
+                <label class="field">Affected module
+                  <select class="input" #checkModule required [disabled]="busy() !== null">
+                    <option value="" [selected]="!p.module">Choose a supported module</option>
+                    @for (name of p.supportedModules; track name) {
+                      <option [value]="name" [selected]="name === p.module">{{ name }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="field">Module record number (optional)
+                  <input class="input" #checkRecord maxlength="121" [value]="p.recordRef ?? ''" placeholder="Not the support ticket number" />
+                </label>
+                <label class="field">What is wrong? (optional)
+                  <input class="input" #checkObservation maxlength="450" placeholder="Example: Priority is blank" />
+                </label>
+                <button class="btn btn-p" type="submit" [disabled]="busy() !== null">Run with these details</button>
+              </form>
+              <p class="small muted">This is a read-only check for this case's organisation. It does not replay the screen or change the case diagnosis.</p>
+            </details>
+          }
+        } @else {
+          <p class="small muted">Checks this organisation's data for the reported problem.</p>
+        }
+      </section>
+    }
+
+    <div class="case-layout">
+      <!-- 1. Understand: what was reported | what the agent concluded -->
+      <div class="grid2">
+        <div class="col">
+          <section class="card">
+            <h2 class="h2">Structured issue</h2>
+            <dl class="kv">
+              <dt>Client / org</dt>
+              <dd>{{ orgName() }}</dd>
+              @if (r.issue; as i) {
+                <dt>Module</dt>
+                <dd>{{ i.module }}{{ i.surface ? ', ' + i.surface : '' }}</dd>
+                @if (i.role) {
+                  <dt>User role</dt>
+                  <dd>{{ i.role }}</dd>
+                }
+                @if (i.steps.length) {
+                  <dt>Steps</dt>
+                  <dd>{{ i.steps.join(' → ') }}</dd>
+                }
+                @if (i.expected) {
+                  <dt>Expected</dt>
+                  <dd>{{ i.expected }}</dd>
+                }
+                @if (i.actual) {
+                  <dt>Actual</dt>
+                  <dd>{{ i.actual }}</dd>
+                }
+                @if (i.errorText) {
+                  <dt>Error text</dt>
+                  <dd>{{ i.errorText }}</dd>
+                }
+              } @else {
+                <dt>Module</dt>
+                <dd class="muted">Triage in progress</dd>
+              }
+              @if (r.intake.text) {
+                <dt>Reported</dt>
+                <dd>
+                  <span class="muted small">{{ r.intake.reporter }} · {{ channelLabel(r.intake.channel) }}</span>
+                  @if (r.ticketId) {
+                    <span class="chip tone-blue" style="margin-left: 6px">Ticket {{ r.ticketId }}{{ r.ticketId.startsWith('SA-MOCK-') ? ' · mock Platform' : '' }}</span>
+                  } @else if (r.ticket?.status === 'draft') {
+                    <span class="chip tone-amber" style="margin-left: 6px">Ticket drafted · waiting for the client</span>
+                  }
+                  @if (r.intake.email; as em) {
+                    <div class="email-preview" style="margin-top: 6px">
+                      <div class="row" style="gap: 6px; margin-bottom: 4px">
+                        <span class="chip tone-blue">Email fields</span>
+                        @if (em.fromName) { <span class="chip tone-grey">From: {{ em.fromName }}</span> }
+                        @if (em.sent) { <span class="chip tone-grey">Sent: {{ em.sent }}</span> }
+                      </div>
+                      @if (em.subject) {
+                        <div class="small"><strong>Subject:</strong> {{ em.subject }}</div>
+                      }
+                    </div>
+                  }
+                  <div style="margin-top: 4px">“{{ r.intake.text }}”</div>
+                </dd>
+              }
+            </dl>
+          </section>
+
+          @if (r.attachments?.length) {
+            <section class="card">
+              <h2 class="h2">Attachments → evidence</h2>
+              <div class="list" style="gap: 12px">
+                @for (a of r.attachments; track a.name) {
+                  <div>
+                    <strong>{{ a.name }}</strong> <span class="muted">· {{ a.meta }}</span>
+                    @if (a.moments?.length) {
+                      <ul style="margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px">
+                        @for (m of a.moments; track m.at) {
+                          <li><span class="muted">{{ m.at }}</span> {{ m.text }}</li>
+                        }
+                      </ul>
+                    }
+                    @if (a.summary) {
+                      <div style="margin-top: 4px">{{ a.summary }}</div>
+                    }
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          @if (openQuestions().length && r.stage === 'needs_input') {
+            <section class="card">
+              <h2 class="h2">Questions for the CSM · round {{ round() }}</h2>
+              <ol style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 14px; font-size: 14px">
+                @for (q of r.questions; track q.id) {
+                  <li>
+                    {{ q.text }}
+                    @if (q.sentToClient) {
+                      <span class="chip tone-blue small">{{ r.replyTo ? 'See email outbox' : 'Sent to client chat' }}</span>
+                    }
+                    @if (q.answer !== null) {
+                      <div class="muted small">Answered: {{ q.answer }}</div>
+                    } @else if (canAnswer()) {
+                      <div class="muted small">Why we ask: {{ q.why }}</div>
+                      <label class="visually-hidden" [for]="'ans-' + q.id">Answer to: {{ q.text }}</label>
+                      <textarea class="input" style="margin-top: 6px" [id]="'ans-' + q.id" rows="2"
+                                [value]="answers()[q.id] ?? ''" (input)="setAnswer(q, $any($event.target).value)"
+                                [placeholder]="!q.suggestedAnswer ? '' : q.suggestedAnswer.startsWith('e.g. ') ? q.suggestedAnswer : 'Suggested: ' + q.suggestedAnswer"></textarea>
+                      <button type="button" class="btn btn-link small" [hidden]="!q.suggestedAnswer || q.suggestedAnswer.startsWith('e.g. ')"
+                              (click)="setAnswer(q, q.suggestedAnswer)">
+                        Use suggested answer
+                      </button>
+                    } @else {
+                      <div class="muted small">Not answered</div>
+                    }
+                  </li>
+                }
+              </ol>
+              @if (canAnswer()) {
+                <div class="row" style="margin-top: 16px">
+                  @if (unsentQuestions().length && sendTarget(); as target) {
+                    <button type="button" class="btn btn-p" (click)="sendQuestions()" [disabled]="busy() === 'questions'">
+                      {{ target === 'email' ? 'Email questions to client' : 'Send questions to client chat' }}
+                    </button>
+                  } @else if (!unsentQuestions().length) {
+                    <span class="muted small">Waiting for the client's answer · you can also answer here.</span>
+                  }
+                  <button type="button" class="btn" (click)="copyQuestions()">
+                    {{ copied() === 'questions' ? 'Copied ✓' : 'Copy as WhatsApp message' }}
+                  </button>
+                  <button type="button" class="btn btn-p" (click)="send(false)" [disabled]="!allAnswered() || sending()">Continue</button>
+                  <button type="button" class="btn" (click)="send(true)" [disabled]="sending()">Continue without answers</button>
+                </div>
+              }
+            </section>
+          }
+        </div>
+
+        <div class="col">
+          @if (changePlan(); as plan) {
+            <section class="card cr-card" aria-label="Change request plan">
+              <div class="page-head">
+                <h2 class="h2">Change request plan</h2>
+                <button type="button" class="btn" (click)="copyCriteria()">
+                  {{ copied() === 'criteria' ? 'Copied' : 'Copy plan' }}
+                </button>
+              </div>
+              <p><strong>{{ plan.route }}</strong> · {{ plan.explanation }}</p>
+              <p class="muted small"><strong>Requested:</strong> {{ r.changeRequest?.summary || r.issue?.symptom || r.title }}</p>
+              <ol>
+                @for (step of plan.steps; track $index) { <li>{{ step }}</li> }
+              </ol>
+              @if (r.fix?.diff && r.fix?.state !== 'rejected') {
+                <button type="button" class="btn" (click)="scrollToFix()">Review code draft</button>
+                <p class="small muted">A draft is available for review. This does not mean it has been deployed.</p>
+              } @else {
+                <p class="small muted">No active code draft. This is a plan, not an applied change.</p>
+              }
+            </section>
+          }
+          @if (r.stage === 'change_request' && r.changeRequest; as cr) {
+            <section class="card cr-card" aria-label="Change request acceptance criteria">
+              <div class="page-head" style="margin-bottom: 10px">
+                <h2 class="h2" style="margin: 0">
+                  {{ cr.pageFlags?.keys?.length ? 'No code change · Page flag fix' : 'Change request · Proposed acceptance criteria' }}
+                </h2>
+              </div>
+              <p class="body" style="margin: 0 0 12px">{{ cr.summary }}</p>
+              <app-cr-confirm [caseId]="r.caseId" [version]="r.version" (confirmedChange)="onCrConfirmed($event)" />
+              @if (cr.pageFlags?.items?.length) {
+                <div class="setup-callout" role="note">
+                  <div class="setup-callout-head">
+                    <strong>Can a page flag do it?</strong>
+                    <span class="chip tone-green small">No code change</span>
+                  </div>
+                  @if (cr.pageFlagAnswer) { <p class="small" style="margin: 0 0 6px">{{ cr.pageFlagAnswer }}</p> }
+                  @if (cr.pageFlags!.keys.length) {
+                    <div class="small" style="margin-bottom: 6px">
+                      Set in the Platform admin portal:
+                      @for (k of cr.pageFlags!.keys; track k) { <code style="margin-right: 6px">{{ k }}</code> }
+                    </div>
+                  }
+                  <details class="small" style="margin-top: 6px">
+                    <summary>Proof in the portal code ({{ cr.pageFlags!.items.length }})</summary>
+                    @for (l of cr.pageFlags!.items; track $index) {
+                      <div style="margin-top: 6px">✓ {{ l.claim }}</div>
+                      @if (l.excerpt) { <pre class="setup-excerpt">{{ l.excerpt }}</pre> }
+                    }
+                  </details>
+                </div>
+              }
+              @if (cr.languageFiles?.applies) {
+                <div class="setup-callout lang-callout" role="note">
+                  <div class="setup-callout-head">
+                    <strong>Where it changes: the organisation's language files</strong>
+                    <span class="chip tone-amber small">Code change · not Setup</span>
+                  </div>
+                  <p class="small" style="margin: 0 0 8px">
+                    Rename <strong>“{{ cr.languageFiles!.old }}”</strong> to <strong>“{{ cr.languageFiles!.new }}”</strong>
+                    for {{ orgName() }} only, in {{ cr.languageFiles!.total }} text(s).
+                    Module and menu names are screen text, which the client's admin cannot change in Setup.
+                  </p>
+                  <ul class="list small" style="gap: 6px">
+                    @for (f of cr.languageFiles!.files; track f.path) {
+                      <li>
+                        <code>{{ f.path }}</code> · {{ f.texts }} text(s)
+                        @if (f.keys.length) {
+                          <details style="margin-top: 4px">
+                            <summary>Examples</summary>
+                            @for (k of f.keys; track k) { <div><code>{{ k }}</code></div> }
+                          </details>
+                        }
+                      </li>
+                    }
+                  </ul>
+                  @if (!cr.languageFiles!.hasOrgFolder) {
+                    <p class="small" style="margin: 6px 0 0">This organisation has no language folder yet: create it from the base files first.</p>
+                  }
+                  <p class="muted small" style="margin: 8px 0 0">Edit the text values only, never the keys. Languages other than English hold the name in their own words: translate the new name there too.</p>
+                </div>
+              }
+              @if (cr.setup?.areas?.length && !cr.languageFiles?.applies) {
+                <div class="setup-callout" role="note">
+                  <div class="setup-callout-head">
+                    <strong>Can Setup do it?</strong>
+                    <span class="chip tone-green small">Likely no code change</span>
+                  </div>
+                  @if (cr.setupAnswer) { <p class="small" style="margin: 0 0 6px">{{ cr.setupAnswer }}</p> }
+                  <ul class="list small" style="gap: 4px">
+                    @for (a of cr.setup!.areas; track a.key) {
+                      <li><strong>{{ a.heading }}:</strong> {{ a.summary }}</li>
+                    }
+                  </ul>
+                  @if (cr.setup!.setupScreen) {
+                    <div class="muted small" style="margin-top: 6px">Setup screen in the portal code: <code>{{ cr.setup!.setupScreen }}</code></div>
+                  }
+                  @for (l of cr.setup!.live; track $index) {
+                    <div class="small" style="margin-top: 6px" [class.muted]="l.outcome !== 'found'">
+                      {{ l.outcome === 'found' ? '✓' : '○' }} {{ l.claim }}
+                    </div>
+                    @if (l.outcome === 'found' && l.excerpt) {
+                      <pre class="setup-excerpt">{{ l.excerpt }}</pre>
+                    }
+                  }
+                </div>
+              }
+              @if ((cr.pageFlags?.keys?.length || cr.setup?.areas?.length) && !cr.languageFiles?.applies) {
+                <app-no-code-checks [caseId]="r.caseId" [version]="r.version" (stateChange)="outcome.set($event)" />
+              } @else {
+                <div class="small" style="font-weight: 600; margin-bottom: 6px">
+                  @if (cr.openQuestions.length) { <span class="crc-step2" aria-hidden="true">2</span> }
+                  Acceptance criteria
+                </div>
+                <ul class="list" style="gap: 6px">
+                  @for (c of cr.criteria; track $index) {
+                    <li><span aria-hidden="true">☐</span> {{ c }}</li>
+                  } @empty {
+                    <li class="muted">No criteria proposed yet.</li>
+                  }
+                </ul>
+              }
+              <p class="muted small" style="margin: 12px 0 0">
+                @if (cr.pageFlags?.keys?.length) {
+                  The portal code was checked: the screen obeys this page flag. Confirm the questions with the client,
+                  set the flag in the Platform admin portal, then tick the checks above.
+                } @else {
+                  @if (cr.openQuestions.length) {
+                    Confirm the questions with the client first. Once confirmed, raise the IssueTracker bug below for the developer.
+                  } @else {
+                    Proposals for the CSM to confirm. Nothing has been investigated or promised.
+                  }
+                }
+              </p>
+            </section>
+          }
+
+          @if (r.diagnosis; as d) {
+            <section class="card dev-summary" aria-label="Assessment summary">
+              <div class="page-head" style="margin-bottom: 8px">
+                <h2 class="h2" style="margin: 0">Assessment</h2>
+                <span class="chip tone-{{ confidenceTone(d.confidence) }}">{{ cap(d.confidence) }} confidence</span>
+              </div>
+              <p class="assessment-text" style="margin: 0 0 10px">{{ shortSummary() || 'No cause is supported by the evidence yet.' }}</p>
+              <p class="muted small" style="margin: 0 0 10px">Why this confidence: {{ confidenceReason() }}</p>
+              <div class="next-check">
+                <div class="next-check-title"><span aria-hidden="true">↳</span><strong>Next check</strong></div>
+                <p>{{ d.nextAction.action }}</p>
+                <span class="muted small">Owner: {{ d.nextAction.owner }}</span>
+              </div>
+              @if (d.outcome === 'config') {
+                <app-no-code-checks [caseId]="r.caseId" [version]="r.version" (stateChange)="outcome.set($event)" />
+              }
+              @if (d.proposedSolution) {
+                <div class="next-check">
+                  <div class="next-check-title"><span aria-hidden="true">✎</span><strong>Proposed solution</strong></div>
+                  <p>{{ d.proposedSolution }}</p>
+                  @if (canProposeFix()) {
+                    <button type="button" class="btn btn-p no-print" (click)="proposeFix()" [disabled]="busy() === 'fix'">
+                      Let the agent try a fix
+                    </button>
+                    <span class="muted small"> Reproduces with a failing test, patches and re-tests in a throwaway clone. Nothing is pushed.</span>
+                  }
+                  @if (fixRunning()) {
+                    <p class="small" aria-live="polite">● The agent is working on a fix…</p>
+                  }
+                </div>
+              }
+              <div class="row no-print" style="margin-top: 12px">
+                <button type="button" class="btn" (click)="openDev('diagnosis')">Diagnosis details</button>
+                <button type="button" class="btn" (click)="openDev('map')">Live map · {{ r.timeline.length }} steps</button>
+              </div>
+            </section>
+          }
+        </div>
+      </div>
+
+      <!-- 2. Decide: one card per action the CSM takes, each with its state and its one button -->
+      @if (tracker()?.eligible || tracker()?.created || bugFollow() || r.fix) {
+        <div class="action-strip no-print" role="region" aria-label="Decisions for the CSM">
+          @if (tracker(); as p) {
+            @if (p.eligible || p.created || bugFollow()) {
+              <section class="card action-card" [class.is-done]="!!bugFollow()?.closed" aria-label="IssueTracker bug">
+                <div class="action-head">
+                  <h2 class="h2">IssueTracker bug <small>· internal only</small></h2>
+                  @if (bugFollow(); as f) {
+                    <span class="chip tone-{{ f.closed ? 'green' : f.bug.group === 'done' ? 'green' : f.bug.group === 'not_a_bug' ? 'amber' : 'blue' }}">
+                      {{ f.closed ? 'Closed · client updated' : (f.bug.status || 'Status not read yet') }}
+                    </span>
+                  } @else {
+                    <span class="chip tone-{{ p.created ? 'green' : 'amber' }}">{{ p.created ? 'Raised' : 'Ready to raise' }}</span>
+                  }
+                </div>
+                @if (bugFollow(); as f) {
+                  <div class="action-body bug-follow">
+                    <div class="bug-meta">
+                      <a class="bug-code" [href]="f.bug.url" target="_blank" rel="noopener">{{ f.bug.code }} <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+                      <span class="bug-tag">{{ f.bug.source === 'linked' ? 'Linked existing bug' : 'Raised from this case' }}</span>
+                      @if (f.bug.assignee) {
+                        <span class="bug-person"><span class="bug-avatar" aria-hidden="true">{{ f.bug.assignee.charAt(0) }}</span>{{ f.bug.assignee }}</span>
+                      }
+                      @if (f.bug.checkedAt) {
+                        <span class="bug-checked">Checked {{ f.bug.checkedAt | date: 'd MMM, HH:mm' }}</span>
+                      }
+                    </div>
+
+                    @if (f.closed) {
+                      <div class="bug-callout tone-green" role="status">
+                        <span class="bug-callout-icon" aria-hidden="true">✓</span>
+                        <div><strong>Case closed.</strong> {{ f.closed.detail }}.</div>
+                      </div>
+                    } @else if (f.bug.group === 'done') {
+                      <div class="bug-callout tone-green" role="status">
+                        <span class="bug-callout-icon" aria-hidden="true">✓</span>
+                        <div><strong>Fixed by the developer.</strong> {{ f.bug.code }} is {{ f.bug.status }} in IssueTracker. Send the client this update to close the case.</div>
+                      </div>
+                      <label class="field">
+                        <span class="bug-field-label">Message to the client</span>
+                        <textarea class="input bug-message" rows="7" [value]="bugUpdate()" (input)="bugUpdate.set($any($event.target).value)"></textarea>
+                        <span class="muted small">The client sees this on the case. It is also emailed when the case has a client address.</span>
+                      </label>
+                    } @else if (f.bug.group === 'not_a_bug') {
+                      <div class="bug-callout tone-amber" role="status">
+                        <span class="bug-callout-icon" aria-hidden="true">!</span>
+                        <div><strong>Marked Not a Bug.</strong> Read the developer's comments in IssueTracker before answering the client.</div>
+                      </div>
+                    } @else {
+                      <div class="bug-callout tone-blue" role="status">
+                        <span class="bug-callout-icon" aria-hidden="true">⏳</span>
+                        <div><strong>With the developer.</strong> The agent checks this bug every 30 minutes and lets you know here when it is Fixed or Closed.</div>
+                      </div>
+                    }
+                  </div>
+                  @if (!f.closed) {
+                    <div class="row action-foot bug-foot">
+                      <button type="button" class="btn" (click)="checkBugNow()" [disabled]="busy() === 'follow'">{{ busy() === 'follow' ? 'Checking…' : 'Check status now' }}</button>
+                      @if (f.bug.group === 'done') {
+                        <button type="button" class="btn btn-p" (click)="closeCodeBug()" [disabled]="busy() === 'follow' || !bugUpdate().trim()">Send update and close case</button>
+                      }
+                    </div>
+                  }
+                } @else if (p.created; as c) {
+                  <p class="small action-body">
+                    {{ c.detail }}
+                    @if (c.url) {
+                      <br><a [href]="c.url" target="_blank" rel="noopener">Open {{ c.shortCode }} in IssueTracker <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+                    }
+                  </p>
+                } @else if (p.bug; as b) {
+                  <div class="action-body">
+                    <p class="small" style="margin: 0 0 4px"><strong>{{ b.title }}</strong></p>
+                    <p class="small muted" style="margin: 0 0 8px">
+                      Severity {{ b.severity }} · Priority {{ b.priority }} · {{ b.bugType }} · Reproducible {{ b.reproducible }}
+                    </p>
+                    <details class="small">
+                      <summary>Bug text (Platform template)</summary>
+                      <pre style="white-space: pre-wrap">{{ b.markdown }}</pre>
+                    </details>
+                    @if (b.files?.length) {
+                      <p class="small" style="margin: 8px 0 0">
+                        Files for the bug (attached in its first comment):
+                        @for (f of b.files; track f.name; let last = $last) {
+                          <span [class.muted]="!f.ok">{{ f.name }}@if (!f.ok) { (not attached: {{ f.why }})}</span>@if (!last) {, }
+                        }
+                      </p>
+                    }
+                  </div>
+                  <div class="row action-foot">
+                    <label class="small" for="bug-assignee">Assign to</label>
+                    <select id="bug-assignee" [value]="bugAssignee() ?? ''" (change)="bugAssignee.set(+$any($event.target).value)">
+                      @for (a of p.assignees; track a.id) {
+                        <option [value]="a.id" [selected]="a.id === bugAssignee()">{{ a.name }}</option>
+                      }
+                    </select>
+                    @if (p.enabled) {
+                      <button type="button" class="btn btn-p" (click)="raiseBug()" [disabled]="busy() === 'bug'">Raise IssueTracker bug</button>
+                    } @else {
+                      <button type="button" class="btn" (click)="copyBug(p)">Copy bug text</button>
+                      <span class="muted small">IssueTracker writing is off, or no task is set (TRACKER_WRITE_ENABLED, TRACKER_BUG_TASK_CODE).</span>
+                    }
+                  </div>
+                  <div class="row action-foot">
+                    <label class="small" for="bug-link">Already logged?</label>
+                    <input id="bug-link" class="input" style="width: 9rem" placeholder="PRJB-1234" [value]="linkCode()" (input)="linkCode.set($any($event.target).value)" />
+                    <button type="button" class="btn" (click)="linkExistingBug()" [disabled]="busy() === 'follow' || !linkCode().trim()">Link and follow it</button>
+                  </div>
+                }
+              </section>
+            }
+          }
+
+          @if (r.fix; as f) {
+            <section class="card action-card" [class.is-done]="f.state === 'approved'" aria-label="Draft merge request">
+              <div class="action-head">
+                <h2 class="h2">Draft MR</h2>
+                <span class="chip tone-{{ f.state === 'approved' ? 'green' : f.state === 'rejected' ? 'grey' : 'amber' }}">
+                  {{ f.state === 'approved' ? (f.mrUrl || f.mrRef ? 'Opened' : 'Approved') : f.state === 'rejected' ? 'Rejected' : 'Waiting for approval' }}
+                </span>
+              </div>
+              <div class="action-body">
+                <div class="row" style="gap: 6px">
+                  @for (c of f.checks; track c.label) {
+                    <span class="chip tone-{{ c.ok ? 'green' : 'red' }}">{{ c.label }} {{ c.ok ? '✓' : '✗' }}</span>
+                  }
+                </div>
+                @if (f.summary) { <p class="small" style="margin: 8px 0 0">{{ f.summary }}</p> }
+              </div>
+              @switch (f.state) {
+                @case ('proposed') {
+                  <p class="muted small" style="margin: 0">
+                    One commit on the latest target branch, as a draft. A person reviews and merges; the agent never merges.
+                  </p>
+                  @if (bugFirst()) {
+                    <p class="small" role="note" style="margin: 0">Step 1: raise the IssueTracker bug (left). Step 2: approve the draft MR; it will name the bug.</p>
+                  }
+                  <div class="row action-foot">
+                    @if (!bugFirst()) {
+                      <button type="button" class="btn btn-p" (click)="approve()" [disabled]="busy() === 'decide'">Approve and open draft MR</button>
+                    }
+                    <button type="button" class="btn" (click)="reject()" [disabled]="busy() === 'decide'">Reject</button>
+                    <button type="button" class="btn btn-link small" (click)="scrollToFix()">Review the diff ↓</button>
+                  </div>
+                }
+                @case ('approved') {
+                  <div class="list small action-foot" style="gap: 4px">
+                    @if (f.mrUrl) {
+                      <div>✓ <a [href]="f.mrUrl" target="_blank" rel="noopener"><strong>{{ f.mrRef || 'Draft MR' }}</strong> <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a> opened · a person reviews and merges</div>
+                    } @else if (f.mrRef) {
+                      <div>✓ MR <strong>{{ f.mrRef }}</strong> opened · pipeline running</div>
+                    } @else {
+                      <div>✓ Approved · see Progress for the draft MR (needs GitLab settings)</div>
+                    }
+                    @if (f.trackerNote) { <div>✓ {{ f.trackerNote }}</div> }
+                  </div>
+                }
+                @case ('rejected') {
+                  <div class="small muted action-foot">Fix rejected. No MR was opened.</div>
+                }
+              }
+            </section>
+          }
+        </div>
+      }
+
+      <!-- 3. Inspect: the change itself, full width so code lines fit -->
+      @if (r.fix; as f) {
+        <section id="proposed-fix" class="card fix-card" aria-label="Proposed fix">
+          <div class="action-head">
+            <h2 class="h2">Proposed fix</h2>
+            <span class="muted small">{{ f.repo }} · branch {{ f.branch }} · {{ f.attempt }}</span>
+          </div>
+          <app-diff-view [diff]="f.diff" />
+        </section>
+      }
+
+      <!-- 4. Background: read-only context, side by side (collapsed: the CSM card above says what matters) -->
+      <button type="button" class="btn more-toggle no-print" [attr.aria-expanded]="showMore()" aria-controls="more-details"
+              (click)="showMore.set(!showMore())">
+        {{ showMore() ? 'Hide details' : 'More details' }} <small class="muted">· other organisations, blast radius, autopilot, other clients</small>
+      </button>
+      <div class="context-grid" id="more-details" [hidden]="!showMore()">
+        @if (relatedEvidence().length) {
+          <section class="card" aria-label="Same issue in other organisations">
+            <details class="related-details">
+              <summary>
+                <span class="h2">Same issue elsewhere <small>· internal only</small></span>
+                <span class="muted small">
+                  {{ relatedEvidence().length }} similar case(s):
+                  @for (e of relatedEvidence(); track e.id; let last = $last) { {{ relatedCaseId(e) }}{{ last ? '' : ', ' }} }
+                </span>
+              </summary>
+              @if (r.diagnosis?.relatedCases?.otherOrgIds?.length) {
+                <p class="small" style="margin: 8px 0">
+                  Reported by <strong>{{ r.diagnosis!.relatedCases!.otherOrgIds.length }} other organisation(s)</strong>:
+                  more likely a product issue than one site's data.
+                </p>
+              }
+              <ul class="list" style="gap: 10px; margin-top: 8px">
+                @for (e of relatedEvidence(); track e.id) {
+                  <li>
+                    <a [routerLink]="['/runs', relatedCaseId(e)]">{{ relatedCaseId(e) }}</a>
+                    <span class="chip tone-grey small">Related organisation</span>
+                    <div class="muted small" style="white-space: pre-line">{{ displayEvidence(e.excerpt) }}</div>
+                  </li>
+                }
+              </ul>
+            </details>
+          </section>
+        }
+
+        @if (scanning()) {
+          <p role="status">Scanning other organisations for matching rules...</p>
+        } @else if (scanFailed()) {
+          <p role="alert">Blast radius unavailable. <button class="btn" (click)="loadBlastRadius(true)">Retry scan</button></p>
+        }
+        @if (blast(); as b) {
+          <section class="card" aria-label="Blast radius: other organisations with the same setup">
+            <h2 class="h2">Blast radius <small>· internal only · {{ !b.pattern ? 'no scan needed' : b.mock ? 'MOCK org configs' : 'live Platform data' }}</small></h2>
+            @if (b.note) { <p class="small muted" style="margin: 0 0 8px">{{ b.note }}: showing mock data instead.</p> }
+            @if (b.pattern && b.exposed.length) {
+              <p class="small" style="margin: 0 0 8px">
+                ⚠️ <strong>{{ b.exposed.length }} other client(s)</strong>
+                ({{ exposedNames(b) }}) use the same setup:
+                {{ b.pattern.title }}. Scanned {{ b.scannedOrgs }} other organisation(s).
+                Matching settings indicate possible exposure only. Advisory drafts have not been sent.
+              </p>
+              <ul class="list" style="gap: 8px">
+                @for (a of b.advisories; track a.orgId) {
+                  <li>
+                    <span class="chip tone-grey small">{{ organisationLabel(a.orgName) }}</span>
+                    <span class="muted small">{{ ruleSummary(b, a.orgId) }}</span>
+                    <details class="small" style="margin-top: 4px">
+                      <summary class="muted">Advisory draft</summary>
+                      <p style="margin: 4px 0 2px"><strong>{{ a.subject }}</strong></p>
+                      <pre class="excerpt">{{ a.body }}</pre>
+                    </details>
+                  </li>
+                }
+              </ul>
+            } @else if (b.pattern) {
+              <p class="small muted" style="margin: 0">
+                No other organisation uses this setup ({{ b.scannedOrgs }} scanned).
+              </p>
+            } @else {
+              <p class="small muted" style="margin: 0">
+                No known risky setup matches this case, so no other organisation was flagged.
+              </p>
+            }
+          </section>
+        }
+
+        @if (r.outbox?.length || autopilotSteps().length) {
+          <section class="card" aria-label="What the agent did by itself">
+            <h2 class="h2">Autopilot</h2>
+            @if (autopilotSteps().length) {
+              <ul class="list small" style="gap: 4px">
+                @for (t of autopilotSteps(); track $index) {
+                  <li><span aria-hidden="true">{{ t.status === 'failed' ? '✗' : '✓' }}</span> @if (r.version > 1 && t.version) { <strong>v{{ t.version }}</strong> } {{ t.detail }}</li>
+                }
+              </ul>
+            }
+            @if (r.outbox?.length) {
+              <div class="small" style="font-weight: 600; margin: 10px 0 6px">Emails</div>
+              <ul class="list small" style="gap: 6px">
+                @for (o of r.outbox; track o.id) {
+                  <li>
+                    <details>
+                      <summary class="mail-row">
+                        <span class="chip tone-{{ o.status === 'sent' ? 'green' : o.status === 'failed' ? 'red' : 'amber' }} small">{{ o.status === 'kept' ? 'Not sent' : cap(o.status) }}</span>
+                        <span class="mail-subj">{{ o.subject }}</span>
+                        <span class="muted mail-meta">{{ o.to || 'No address' }} · {{ shortTime(o.at) }}</span>
+                      </summary>
+                      <pre class="small" style="white-space: pre-wrap; margin: 6px 0 0">{{ o.body }}</pre>
+                      @if (o.error) { <div class="muted">{{ o.error }}</div> }
+                    </details>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+
+        @if (r.otherClients?.length) {
+          <section class="card flush">
+            <h2 class="h2">Other clients <small>· internal only</small></h2>
+            <div class="scroll-x">
+              <table class="t">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width: 30%">Client</th>
+                    <th scope="col" style="width: 30%">Uses the feature</th>
+                    <th scope="col" style="width: 40%">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (o of r.otherClients; track o.name) {
+                    <tr>
+                      <th scope="row">{{ o.name }}</th>
+                      <td>{{ o.usesFeature ? 'Yes' : 'No' }}</td>
+                      <td>{{ o.status }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+      </div>
+    </div>
+
+    @if (panel() && r.report) {
+      <section id="run-panel" class="col">
+        @if (panel() === 'report') {
+          <div class="page-head">
+            <h2 class="h2" style="margin: 0; font-size: 18px">Report · {{ r.ticketRef ?? r.caseId }} · v{{ r.version }}</h2>
+            <div class="row no-print">
+              <button type="button" class="btn" (click)="followUp()" [disabled]="!!busy()">Draft client reply</button>
+              @if (reportTab() === 'client') {
+                <button type="button" class="btn" (click)="simplify()" [disabled]="!!busy()">{{ simpler() !== null ? 'Show full explanation' : 'Simplify explanation' }}</button>
+                <button type="button" class="btn" (click)="copyReportWhatsApp()" [disabled]="!r.report.clientMd">
+                  {{ copied() === 'report_wa' ? 'Copied ✓' : 'Copy as WhatsApp message' }}
+                </button>
+              }
+              <button type="button" class="btn" (click)="download()" [disabled]="!!busy()">Download .md</button>
+              <button type="button" class="btn btn-p" (click)="print()">Export PDF</button>
+            </div>
+          </div>
+          <div class="tabs no-print" role="tablist" aria-label="Report">
+            <button type="button" role="tab" id="tab-client" aria-controls="report-body" class="tab"
+                    [class.on]="reportTab() === 'client'" [attr.aria-selected]="reportTab() === 'client'"
+                    (click)="reportTab.set('client')">Client</button>
+            <button type="button" role="tab" id="tab-internal" aria-controls="report-body" class="tab"
+                    [class.on]="reportTab() === 'internal'" [attr.aria-selected]="reportTab() === 'internal'"
+                    (click)="reportTab.set('internal')">Internal</button>
+          </div>
+          <div id="report-body" role="tabpanel" class="card body md" [attr.aria-labelledby]="'tab-' + reportTab()">
+            @if (reportTab() === 'client') {
+              <h3 class="h2">Client-facing summary</h3>
+              <div [innerHTML]="clientHtml()"></div>
+            } @else {
+              <h3 class="h2">Internal · CSM and developers</h3>
+              <div [innerHTML]="internalHtml()"></div>
+            }
+          </div>
+        } @else {
+          <div class="card">
+            <h2 class="h2">Draft client reply</h2>
+            <label class="field muted">
+              Edit before sending
+              <textarea class="input" style="min-height: 140px; font-size: 14px" [value]="reply()" (input)="reply.set($any($event.target).value)"></textarea>
+            </label>
+            <div class="row" style="margin-top: 12px">
+              <button type="button" class="btn btn-p" (click)="copyReply()" [disabled]="!reply()">
+                {{ copied() === 'reply' ? 'Copied ✓' : 'Copy' }}
+              </button>
+              <button type="button" class="btn" (click)="copyReplyWhatsApp()" [disabled]="!reply()">
+                {{ copied() === 'reply_wa' ? 'Copied ✓' : 'Copy as WhatsApp message' }}
+              </button>
+              <button type="button" class="btn" (click)="panel.set('report')">View report</button>
+              <button type="button" class="btn" (click)="panel.set(null)">Close</button>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    @if (devView(); as tab) {
+      <div class="dev-scrim no-print" (click)="closeDev()" aria-hidden="true"></div>
+      <aside #devDrawer class="dev-drawer no-print" role="dialog" aria-modal="true" aria-labelledby="dev-title" tabindex="-1">
+        <header class="dev-head">
+          <div>
+            <h2 id="dev-title" class="h2" style="margin: 0">Developer view</h2>
+            <span class="muted small">{{ r.ticketRef ?? r.caseId }} · v{{ r.version }} · {{ status()!.label }}</span>
+          </div>
+          <button type="button" class="btn" (click)="closeDev()" aria-label="Close developer view">✕</button>
+        </header>
+        <div class="tabs dev-tabs" role="tablist" aria-label="Developer view">
+          <button type="button" role="tab" class="tab" [class.on]="tab === 'map'" [attr.aria-selected]="tab === 'map'"
+                  (click)="devView.set('map')">Live map <small class="muted">· {{ r.timeline.length }} steps</small></button>
+          <button type="button" role="tab" class="tab" [class.on]="tab === 'diagnosis'" [attr.aria-selected]="tab === 'diagnosis'"
+                  [disabled]="!r.diagnosis" (click)="devView.set('diagnosis')">Assessment and next steps</button>
+        </div>
+        <div class="dev-body" role="tabpanel">
+          @if (tab === 'map') {
+            @if (liveStepCount()) {
+              <p class="dev-live small" aria-live="polite">
+                <span class="journey-now-dot pulsing" aria-hidden="true"></span>
+                Agent is working: {{ r.timeline[r.timeline.length - 1].detail }}
+              </p>
+            }
+            <ol class="live-map">
+              @for (n of liveMap(); track n.key; let i = $index) {
+                <li class="lm-node lm-{{ n.state }}">
+                  <div class="lm-dot" aria-hidden="true">
+                    @switch (n.state) {
+                      @case ('done') { ✓ }
+                      @case ('failed') { ✗ }
+                      @case ('skipped') { – }
+                      @case ('waiting') { ⏸ }
+                      @default { {{ i + 1 }} }
+                    }
+                  </div>
+                  <details class="lm-card" [open]="n.state === 'current' || n.state === 'waiting' || n.state === 'failed'">
+                    <summary>
+                      <strong>{{ n.title }}</strong>
+                      <span class="muted small">
+                        @if (n.steps.length) {
+                          {{ n.steps.length }} step{{ n.steps.length === 1 ? '' : 's' }} · {{ n.from }}{{ n.to !== n.from ? '–' + n.to : '' }}{{ n.took ? ' · ' + n.took : '' }}
+                        } @else {
+                          {{ n.state === 'upcoming' ? 'Not started' : 'Skipped' }}
+                        }
+                      </span>
+                    </summary>
+                    @if (n.key === 'investigate' && sources().length) {
+                      <div class="lm-sources">
+                        @for (s of sources(); track s.name) {
+                          <button type="button" class="src chip-btn src-{{ s.found ? 'found' : s.searched ? 'empty' : 'blocked' }}"
+                                  [disabled]="!r.diagnosis" (click)="devView.set('diagnosis')"
+                                  [title]="s.found ? s.found + ' found' : s.searched ? 'Searched, nothing found' : 'Not checked: ' + s.blocked">
+                            {{ s.found ? '✓' : s.searched ? '○' : '✗' }} {{ s.name }}
+                          </button>
+                        }
+                      </div>
+                    }
+                    @if (n.steps.length) {
+                      <ol class="list timeline lm-steps">
+                        @for (t of n.steps; track $index) {
+                          <li [class.live]="t.status === 'active' || t.status === 'running'" [class.failed]="t.status === 'failed'">
+                            <span aria-hidden="true">{{ t.status === 'done' ? '✓' : t.status === 'failed' ? '✗' : '●' }}</span>
+                            <span class="tl-text">@if (r.version > 1 && t.version) { <strong>v{{ t.version }}</strong> } {{ t.detail }}</span>
+                            <span class="tl-time">{{ shortTime(t.at) }}</span>
+                          </li>
+                        }
+                      </ol>
+                    }
+                  </details>
+                </li>
+              }
+              @if (r.fix?.state === 'proposed') {
+                <li class="lm-node lm-waiting">
+                  <div class="lm-dot" aria-hidden="true">⏸</div>
+                  <div class="lm-card"><strong>Waiting for developer approval</strong></div>
+                </li>
+              }
+            </ol>
+          } @else if (r.diagnosis; as d) {
+            <section class="evidence-action-card" aria-label="Diagnostic summary">
+              <div class="evidence-action-head">
+                <h3>{{ d.rootCause ? 'Root cause' : 'Working hypothesis' }}</h3>
+                <span class="chip tone-{{ confidenceTone(d.confidence) }}">{{ cap(d.confidence) }} confidence</span>
+              </div>
+              <p class="assessment-text">{{ shortSummary() || 'No cause is supported by the evidence yet.' }}</p>
+              <p class="muted small" style="margin: 0 0 10px">Why this confidence: {{ confidenceReason() }}</p>
+              @if (!d.rootCause) {
+                <p class="assessment-caveat">The root cause is still unconfirmed.</p>
+              }
+
+              <div class="next-check">
+                <div class="next-check-title"><span aria-hidden="true">↳</span><strong>Next check</strong></div>
+                <p>{{ d.nextAction.action }}</p>
+                <span class="muted small">Owner: {{ d.nextAction.owner }}</span>
+              </div>
+
+              <div class="assess-evidence">
+                <div class="assess-row">
+                  <span class="assess-label">Supports it</span>
+                  <div class="assess-chips">
+                    @for (e of supportingEvidence(); track e.id) {
+                      @if (evidenceHref(e); as href) {
+                        <a class="chip tone-green" [href]="href" target="_blank" rel="noopener" [title]="e.claim">{{ cap(e.kind) }} · {{ evidenceLabel(e) }} ↗</a>
+                      } @else {
+                        <button type="button" class="chip tone-green chip-btn" (click)="jumpTo(e.id)" [title]="e.claim">{{ cap(e.kind) }} · {{ evidenceLabel(e) }}</button>
+                      }
+                    } @empty {
+                      <span class="muted small">No source found yet</span>
+                    }
+                  </div>
+                </div>
+                @if (sourceGroups().length) {
+                  <div class="assess-row">
+                    <span class="assess-label">Sources</span>
+                    <div class="assess-chips">
+                      @for (g of sourceGroups(); track g.name) {
+                        <button type="button" class="src src-{{ g.status === 'found' ? 'found' : g.status === 'empty' ? 'empty' : 'blocked' }} chip-btn"
+                                (click)="jumpTo(g.found.length ? g.found[0].id : g.firstId)"
+                                [title]="g.status === 'found' ? g.found.length + ' found' : g.notes[0] || ''">
+                          {{ g.status === 'found' ? '✓' : g.status === 'empty' ? '○' : '✗' }} {{ g.name }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                  <p class="muted small" style="margin: 0">✓ found · ○ searched, nothing found · ✗ not checked. Click a source for details.</p>
+                }
+              </div>
+
+              @if (d.proposedSolution) {
+                <div class="next-check">
+                  <div class="next-check-title"><span aria-hidden="true">✎</span><strong>Proposed solution</strong></div>
+                  <p>{{ d.proposedSolution }}</p>
+                </div>
+              }
+            </section>
+
+            <h3 class="h2 detail-heading">Diagnosis details</h3>
+
+            <div class="dd-label">Evidence checklist</div>
+            <ul class="checks">
+              @for (c of checklist; track c.key) {
+                @let v = d.checklist[c.key];
+                <li class="check-{{ v === true ? 'yes' : v === false ? 'no' : 'unknown' }}" [title]="note(c.key) || checkLabel(v)">
+                  <span class="check-icon" aria-hidden="true">{{ v === true ? '✓' : v === false ? '✗' : '?' }}</span>
+                  <span class="visually-hidden">{{ checkLabel(v) }}:</span>
+                  {{ c.label }}
+                </li>
+              }
+            </ul>
+            @if (!d.rootCause) {
+              <p class="muted small" style="margin: 8px 0 0">A root cause is named only at high confidence.</p>
+            }
+
+            @if (d.hypotheses.length) {
+              <div class="dd-label">{{ d.rootCause ? 'Root cause and hypotheses' : 'Hypotheses' }}</div>
+              <ol class="list hyp" style="gap: 8px">
+                @for (h of d.hypotheses; track $index) {
+                  <li class="small">
+                    {{ h.statement }}
+                    <div class="row" style="gap: 6px; margin-top: 4px">
+                      @for (eid of h.evidenceIds; track eid) {
+                        @let ev = evidenceById()[eid];
+                        @if (ev && evidenceHref(ev); as href) {
+                          <a class="chip tone-blue" [href]="href" target="_blank" rel="noopener"
+                             [attr.aria-label]="'Open source ' + evidenceLabel(ev) + ' (opens in a new tab)'">
+                            {{ cap(ev.kind) }} · {{ evidenceLabel(ev) }} ↗
+                          </a>
+                        } @else if (ev) {
+                          <button type="button" class="chip tone-grey chip-btn" (click)="jumpTo(eid)">
+                            {{ cap(ev.kind) }} · {{ evidenceLabel(ev) }}
+                          </button>
+                        }
+                      } @empty {
+                        <span class="muted">No evidence cited</span>
+                      }
+                    </div>
+                  </li>
+                }
+              </ol>
+            }
+
+            @if (r.evidence.length) {
+              <div class="dd-label">Sources checked</div>
+              <ul class="src-groups">
+                @for (g of sourceGroups(); track g.name) {
+                  <li class="src-group sg-{{ g.status }}" [id]="g.found.length ? null : 'ev-' + g.firstId" tabindex="-1">
+                    <div class="sg-head">
+                      <span class="sg-icon" aria-hidden="true">{{ g.status === 'found' ? '✓' : g.status === 'empty' ? '○' : '✗' }}</span>
+                      <strong>{{ g.name }}</strong>
+                      <span class="sg-status">
+                        {{ g.status === 'found' ? g.found.length + ' found' : g.status === 'empty' ? 'Searched, nothing found' : 'Not checked' }}
+                      </span>
+                    </div>
+                    @for (e of g.found; track e.id) {
+                      <div [id]="'ev-' + e.id" tabindex="-1" class="ev sg-item" [class.ev-hit]="highlighted() === e.id">
+                        @if (evidenceHref(e); as href) {
+                          <a [href]="href" target="_blank" rel="noopener">{{ evidenceLabel(e) }} <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+                        } @else {
+                          <span class="sg-ref">{{ evidenceLabel(e) }}</span>
+                        }
+                        @if (e.claim) { <div class="small">{{ e.claim }}</div> }
+                        @if (e.excerpt) {
+                          <details class="small">
+                            <summary class="muted">Excerpt</summary>
+                            <pre class="excerpt">{{ displayEvidence(e.excerpt) }}</pre>
+                          </details>
+                        }
+                      </div>
+                    }
+                    @if (!g.found.length) {
+                      @for (n of g.notes; track n) { <div class="sg-note">{{ n }}</div> }
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          }
+        </div>
+      </aside>
+    }
+
+    @if (chatOpen() && chat(); as c) {
+      <div class="dev-scrim no-print" (click)="closeChat()" aria-hidden="true"></div>
+      <section #chatDialog class="chat-modal no-print" role="dialog" aria-modal="true" aria-labelledby="chat-title" tabindex="-1">
+        <header class="dev-head">
+          <div>
+            <h2 id="chat-title" class="h2" style="margin: 0">Chat summary</h2>
+            <span class="muted small">
+              {{ r.ticketRef ?? r.caseId }} · {{ shortTime(c.from) }}{{ c.to !== c.from ? '–' + shortTime(c.to) : '' }}
+              · {{ c.counts.client }} from the client · {{ c.counts.bot }} from the bot{{ c.counts.csm ? ' · ' + c.counts.csm + ' from the CSM' : '' }}
+            </span>
+          </div>
+          <button type="button" class="btn" (click)="closeChat()" aria-label="Close chat summary">✕</button>
+        </header>
+
+        <div class="dev-body">
+          <dl class="chat-sum">
+            <div>
+              <dt>Client reported</dt>
+              <dd class="chat-quote">{{ c.reported }}</dd>
+            </div>
+
+            <div>
+              <dt>Bot asked · {{ c.answered }} of {{ c.asked.length }} answered</dt>
+              <dd>
+                @if (c.asked.length) {
+                  <ol class="chat-qa">
+                    @for (q of c.asked; track $index) {
+                      <li>
+                        <div><strong>{{ q.text }}</strong> <span class="muted small">round {{ q.round }}</span></div>
+                        @if (q.answer !== null) {
+                          <div class="chat-answer">↳ {{ q.answer }}</div>
+                        } @else {
+                          <div class="chat-answer muted">↳ No answer yet</div>
+                        }
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <span class="muted small">The bot asked no follow-up questions.</span>
+                }
+              </dd>
+            </div>
+
+            @if (c.clientLater.length) {
+              <div>
+                <dt>Client also said · {{ c.clientLater.length }}</dt>
+                <dd>
+                  <ul class="chat-later">
+                    @for (m of c.clientLater; track m.id) {
+                      <li>{{ m.text }} <span class="muted small">{{ shortTime(m.at) }}</span></li>
+                    }
+                  </ul>
+                </dd>
+              </div>
+            }
+
+            @if (c.lastBot) {
+              <div>
+                <dt>Bot's last reply</dt>
+                <dd class="chat-quote">{{ c.lastBot.text }}</dd>
+              </div>
+            }
+
+            <div>
+              <dt>Outcome</dt>
+              <dd>
+                {{ status()!.label }}
+                @if (r.ticket; as t) {
+                  · Ticket
+                  @switch (t.status) {
+                    @case ('created') { <strong>{{ t.ticketId }}</strong> created as the client }
+                    @case ('declined') { declined by the client }
+                    @case ('failed') { failed: {{ t.error || 'not created' }} }
+                    @default { drafted, waiting for the client's "Create ticket?" }
+                  }
+                }
+              </dd>
+            </div>
+          </dl>
+
+          <div class="page-head chat-th-head">
+            <h3 class="h2" style="margin: 0">Full conversation</h3>
+            @if (c.counts.internal) {
+              <label class="small row" style="gap: 6px">
+                <input type="checkbox" [checked]="chatInternal()" (change)="chatInternal.set($any($event.target).checked)" />
+                Show internal notes ({{ c.counts.internal }})
+              </label>
+            }
+          </div>
+          <ol class="chat-thread">
+            @for (m of c.transcript; track m.id) {
+              <li class="chat-msg chat-{{ m.author }}" [class.chat-internal]="m.visibility === 'internal'">
+                <div class="chat-who">{{ speaker(m) }} <span class="muted">· {{ shortTime(m.at) }}</span></div>
+                <div class="chat-text">{{ m.text }}</div>
+              </li>
+            } @empty {
+              <li class="muted small">No messages yet.</li>
+            }
+          </ol>
+        </div>
+      </section>
+    }
+  </div>
+}

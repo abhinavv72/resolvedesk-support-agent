@@ -1,0 +1,8 @@
+{
+  "summary": "The client wants a different default behaviour for their organisation.",
+  "criteria": [
+    "When the setting is changed for the organisation, then every user of that organisation sees the new behaviour.",
+    "When another organisation is open, then its behaviour does not change."
+  ],
+  "openQuestions": ["Which roles should see the new behaviour first?"]
+}

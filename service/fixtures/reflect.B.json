@@ -1,0 +1,8 @@
+{
+  "module": "Work Order V2",
+  "issueType": "bug",
+  "triggerKeywords": ["reminder", "duplicate", "pending", "timer", "push", "approvers"],
+  "searchTerms": ["duplicate reminder", "SchedulerService"],
+  "checkFirst": "Confirm whether the client's environment already has the duplicate-reminder fix before investigating further.",
+  "summary": "Repeated identical reminders for one order are often a known, already fixed duplicate-reminder problem."
+}

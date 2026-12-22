@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ResolveDesk (lite)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>ResolveDesk</strong>
+      <span class="tag tag-warn" title="Role comes from the X-Demo-User header (AUTH_MODE=demo)">DEMO ONLY · fallback screen</span>
+    </div>
+    <div class="userswitch" role="group" aria-label="Demo user">
+      <span class="muted">Demo user</span>
+      <button type="button" class="seg" id="user-csm" data-role="csm">CSM</button>
+      <button type="button" class="seg" id="user-client" data-role="client">Client</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden role="alert"></div>
+
+  <main class="layout">
+    <section class="card" aria-labelledby="log-h">
+      <h2 id="log-h">Log a client issue</h2>
+      <form id="log-form" autocomplete="off">
+        <div class="row">
+          <label>Organisation ID
+            <input type="number" id="f-org" min="1" placeholder="Your organisation">
+          </label>
+          <label>Reporter
+            <input type="text" id="f-reporter" value="Site admin" maxlength="200" required>
+          </label>
+        </div>
+        <div class="row">
+          <label>Channel
+            <select id="f-channel">
+              <option value="phone">Phone</option>
+              <option value="email">Email</option>
+              <option value="portal">Portal</option>
+            </select>
+          </label>
+          <label>Demo case
+            <select id="f-demo">
+              <option value="">None</option>
+              <option value="A">A</option>
+              <option value="B">B</option>
+            </select>
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="f-behalf"> Logged by the CSM on behalf of the client</label>
+        <label>Issue text
+          <textarea id="f-text" rows="6" maxlength="20000" required placeholder="Describe the issue in the client's own words"></textarea>
+        </label>
+        <div class="actions">
+          <button type="button" class="btn" id="fill-a">Fill case A</button>
+          <button type="button" class="btn" id="fill-b">Fill case B</button>
+          <button type="submit" class="btn btn-primary" id="log-submit">Log issue</button>
+        </div>
+      </form>
+
+      <hr>
+      <form id="open-form" class="row-inline">
+        <label>Open a case by ID
+          <input type="text" id="open-id" placeholder="SC-0001" maxlength="40">
+        </label>
+        <button type="submit" class="btn">Open</button>
+      </form>
+    </section>
+
+    <section class="card" id="case-card" aria-live="polite">
+      <div id="case-empty" class="muted">Log an issue, or open a case, to see it here.</div>
+      <div id="case-view" hidden></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

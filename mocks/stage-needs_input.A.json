@@ -1,0 +1,115 @@
+{
+  "caseId": "SC-0001",
+  "orgId": 9001,
+  "stage": "needs_input",
+  "version": 1,
+  "title": "Approver not receiving Work Order reminders",
+  "intake": {
+    "reporter": "Site admin",
+    "channel": "phone",
+    "onBehalfOf": true,
+    "text": "Client called. Their approver stopped getting Work Order reminders. Not sure since when.",
+    "createdAt": "2026-12-11T10:00:00+05:30"
+  },
+  "issue": {
+    "module": "Work Order V2",
+    "surface": "portal",
+    "role": "approver",
+    "issueType": "bug",
+    "severity": "Medium",
+    "symptom": "Approver stopped receiving recurring pending-approval reminders",
+    "expected": "A reminder every N minutes while the order waits for the approver",
+    "actual": "The first notification arrived, then nothing while the order stayed pending",
+    "steps": [
+      "Order was awaiting approval",
+      "First notification arrived",
+      "No later reminder was noticed"
+    ],
+    "errorText": "",
+    "recordRef": "WP/NW/OPS/26/00041",
+    "keywords": [
+      "reminder",
+      "recurring",
+      "repeat",
+      "Work Order V2",
+      "timer",
+      "pending"
+    ]
+  },
+  "messages": [
+    {
+      "id": "m1",
+      "author": "client",
+      "visibility": "client",
+      "onBehalfOf": true,
+      "text": "Client called. Their approver stopped getting Work Order reminders. Not sure since when.",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "id": "m2",
+      "author": "copilot",
+      "visibility": "internal",
+      "onBehalfOf": false,
+      "text": "Triage identified a recurring reminder issue. Clarify which first message arrived and the order number.",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "id": "m3",
+      "author": "client_bot",
+      "visibility": "client",
+      "onBehalfOf": false,
+      "text": "Was the first message the “still awaiting your action” reminder or the “status changed” message?",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "id": "m4",
+      "author": "client_bot",
+      "visibility": "client",
+      "onBehalfOf": false,
+      "text": "What is the order number?",
+      "at": "2026-12-11T10:00:00+05:30"
+    }
+  ],
+  "timeline": [
+    {
+      "stage": "intake",
+      "status": "done",
+      "detail": "Phone report received",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "stage": "triage",
+      "status": "done",
+      "detail": "Bug · Work Order V2",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "stage": "needs_input",
+      "status": "done",
+      "detail": "Two clarifying questions sent to the CSM",
+      "at": "2026-12-11T10:00:00+05:30"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "round": 1,
+      "text": "Was the first message the “still awaiting your action” reminder or the “status changed” message?",
+      "why": "The message type distinguishes a recurring reminder from a status notification.",
+      "suggestedAnswer": "Reminder or status changed",
+      "answer": null
+    },
+    {
+      "id": "q2",
+      "round": 1,
+      "text": "What is the order number?",
+      "why": "The order reference is needed to check its timer queue.",
+      "suggestedAnswer": "WP/NW/OPS/26/00041",
+      "answer": null
+    }
+  ],
+  "evidence": [],
+  "diagnosis": null,
+  "report": null,
+  "error": null
+}

@@ -1,0 +1,23 @@
+{
+  "outcome": "already_fixed",
+  "checklist": {
+    "stepsClear": true,
+    "codeLocation": true,
+    "trackerMatch": true,
+    "configSupports": null,
+    "sourcesAgree": true
+  },
+  "hypotheses": [
+    {
+      "statement": "A related duplicate recurring reminder issue was fixed; confirm this environment includes that fix.",
+      "evidenceIds": [
+        "e1",
+        "e2"
+      ]
+    }
+  ],
+  "nextAction": {
+    "owner": "CSM",
+    "action": "Confirm the client environment has the fix; verify in IssueTracker."
+  }
+}

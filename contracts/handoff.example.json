@@ -1,0 +1,38 @@
+{
+  "caseId": "SC-0001",
+  "orgId": 9001,
+  "demoCase": "A",
+  "module": "Work Order V2",
+  "surface": "portal",
+  "role": "approver",
+  "issueType": "bug",
+  "severity": "Medium",
+  "symptom": "Approver stopped receiving recurring pending-approval reminders",
+  "expected": "A reminder every N minutes while the order waits for the approver",
+  "actual": "The first notification arrived, then nothing while the order stayed pending",
+  "steps": [
+    "Order was awaiting approval",
+    "First notification arrived",
+    "No later reminder was noticed"
+  ],
+  "errorText": "",
+  "recordRef": "WP/NW/OPS/26/00041",
+  "answers": [
+    {
+      "question": "Was the first message the reminder or the status-change message?",
+      "answer": "The reminder. Order still pending after 30 minutes."
+    },
+    {
+      "question": "What is the order number?",
+      "answer": "WP/NW/OPS/26/00041"
+    }
+  ],
+  "keywords": [
+    "reminder",
+    "recurring",
+    "repeat",
+    "Work Order V2",
+    "timer",
+    "pending"
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "internalMd": "## Internal summary\n\nLikely cause: a repeated pending-approval event queues a second reminder chain for the same order in the Scheduler (`SubmitEventAsync`), so approvers get duplicates after a re-request. Next: a fix that replaces the pending chain, with a regression test.",
+  "clientMd": "Thank you for the details. We found the likely cause of the repeated reminders after a order is re-requested, and the team is preparing a fix. We will update you when it is ready."
+}

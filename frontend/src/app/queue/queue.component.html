@@ -1,0 +1,92 @@
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Priority queue</h1>
+      <p class="muted small" style="margin: 4px 0 0">
+        Open, Assigned and Resolved tickets created this month (IST), ranked to help CSMs decide what needs attention next. Product Support has the unranked ticket register and local intake inbox.
+      </p>
+    </div>
+    <label class="field">
+      Client
+      <select class="btn" style="min-width: 200px" [value]="client()" (change)="client.set($any($event.target).value)">
+        <option value="">All clients</option>
+        @for (c of clients(); track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (error(); as message) {
+    <p class="card" role="alert">{{ message }}</p>
+  }
+
+  <div class="card flush">
+    <div class="scroll-x">
+      <table class="t">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 8%">Rank</th>
+            <th scope="col" style="width: 30%">Ticket</th>
+            <th scope="col" style="width: 27%">Why</th>
+            <th scope="col" style="width: 22%">Next action</th>
+            <th scope="col" style="width: 13%"><span class="visually-hidden">Change rank</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of shown(); track r.ticketId) {
+            <tr>
+              <th scope="row">
+                {{ r.rank }}
+                <div>
+                  <span class="chip" [class.tone-red]="r.score >= 40" [class.tone-amber]="r.score >= 25 && r.score < 40"
+                    [class.tone-grey]="r.score < 25">{{ r.score }}</span>
+                </div>
+              </th>
+              <td>
+                <strong>{{ r.client }}</strong> · {{ r.module }}
+                <div>{{ r.title }}</div>
+                <div class="muted small">{{ r.reference }} · {{ r.status }} · marked {{ r.severity ?? 'no severity' }}</div>
+              </td>
+              <td class="small">
+                @for (why of r.reasons; track why) {
+                  <div>{{ why }}</div>
+                }
+                @if (r.override; as o) {
+                  <div><span class="chip tone-violet">{{ o.direction === 'top' ? 'Pinned' : 'Lowered' }}</span> {{ o.reason }}</div>
+                }
+              </td>
+              <td>
+                {{ r.action }}
+                <div class="small"><strong>Assigned to:</strong> {{ r.assignee || 'Nobody yet' }}</div>
+                @if (r.ballWith !== r.assignee) {
+                  <div class="muted small">With: {{ r.ballWith }}</div>
+                }
+              </td>
+              <td>
+                <button type="button" class="btn-link" (click)="edit(r.ticketId)" [attr.aria-expanded]="editing() === r.ticketId">
+                  Change rank
+                </button>
+                @if (editing() === r.ticketId) {
+                  <label class="field">
+                    Reason
+                    <input class="input" [value]="reason()" (input)="reason.set($any($event.target).value)" maxlength="300">
+                  </label>
+                  <div class="row">
+                    <button type="button" class="btn" [disabled]="reason().trim().length < 3" (click)="override(r.ticketId, 'top')">Pin to top</button>
+                    <button type="button" class="btn" [disabled]="reason().trim().length < 3" (click)="override(r.ticketId, 'lower')">Lower</button>
+                    @if (r.override) {
+                      <button type="button" class="btn" (click)="override(r.ticketId, 'none')">Remove</button>
+                    }
+                  </div>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5">{{ loading() ? 'Reading tickets…' : 'No tickets in this priority queue.' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

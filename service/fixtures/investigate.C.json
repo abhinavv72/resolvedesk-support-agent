@@ -1,0 +1,14 @@
+{
+  "queries": [
+    {
+      "tool": "code",
+      "query": "SchedulerService pending reminder chain repeated event",
+      "reason": "Find where a repeated Work Order event schedules the pending-approval reminders."
+    },
+    {
+      "tool": "runbook",
+      "query": "Work Order recurring reminders duplicate",
+      "reason": "Check the runbook for how recurring reminders should behave."
+    }
+  ]
+}

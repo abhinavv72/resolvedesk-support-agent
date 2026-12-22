@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+pydantic
+python-dotenv
+python-multipart
+pytest
+httpx
+PyMySQL
+mcp
+# Optional, to read text in image attachments locally (OCR; nothing is sent anywhere):
+# rapidocr-onnxruntime

@@ -1,0 +1,7 @@
+{
+  "summary": "Replace the record's pending reminder chain before queuing a repeated event, so a re-requested order keeps one reminder per interval.",
+  "diff": "diff --git a/FieldDesk/Platform.Scheduler/Services/SchedulerService.cs b/FieldDesk/Platform.Scheduler/Services/SchedulerService.cs\nindex a76dc9892..7e35ca1fa 100644\n--- a/FieldDesk/Platform.Scheduler/Services/SchedulerService.cs\n+++ b/FieldDesk/Platform.Scheduler/Services/SchedulerService.cs\n@@ -424,6 +424,8 @@ public class SchedulerService : ISchedulerService\n \n             SkipElapsedAuditReminders(rule, scheduledAtUtc.Value, summary);\n \n+            await this.ReplacePendingReminderChainAsync(rule, request).ConfigureAwait(false);\n+\n             foreach (TimerRuleActionEntity action in rule.Actions)\n             {\n                 TimerQueueEntity queue = this.BuildQueue(\n",
+  "files": [
+    "FieldDesk/Platform.Scheduler/Services/SchedulerService.cs"
+  ]
+}

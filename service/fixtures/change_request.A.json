@@ -1,0 +1,9 @@
+{
+  "summary": "The approver wants Work Order reminders at a shorter, fixed interval.",
+  "criteria": [
+    "When a order waits for approval, then the approver gets a reminder at the agreed interval.",
+    "When the order is approved or rejected, then no further reminders are sent.",
+    "When the interval is changed, then orders already waiting use the new interval."
+  ],
+  "openQuestions": ["Should the new interval apply to all order types or only one?"]
+}

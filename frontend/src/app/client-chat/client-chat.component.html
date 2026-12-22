@@ -1,0 +1,100 @@
+<div class="page chat">
+  <div class="page-head">
+    <div>
+      <h1>Support chat</h1>
+      <p class="muted small" style="margin: 4px 0 0">Tell us what went wrong. We'll ask only what we need, then raise a ticket for you.</p>
+    </div>
+    @if (status(); as st) {
+      <span class="chip tone-{{ st.tone }}">{{ st.label }}</span>
+    }
+  </div>
+
+  @if (busy()) { <p role="status">Sending...</p> }
+  @if (error()) {
+    <div class="card small" role="alert">{{ error() }}</div>
+  }
+
+  @if (!id()) {
+    <section class="card">
+      <label class="field" for="report">What went wrong?</label>
+      <textarea id="report" rows="5" [value]="newText()" (input)="newText.set($any($event.target).value)"
+                (keydown)="onReportKey($event)"
+                placeholder="Our approver stopped getting Work Order reminders"></textarea>
+      <div class="row" style="margin-top: 12px; justify-content: space-between">
+        <label class="field small">
+          Demo case
+          <select class="btn" [value]="demoCase()" (change)="demoCase.set($any($event.target).value)">
+            <option value="">None</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+          </select>
+        </label>
+        <button class="btn primary" type="button" [disabled]="busy()" (click)="startReport()">Send report</button>
+      </div>
+    </section>
+  } @else {
+    @if (view(); as v) {
+      <h2>{{ v.caseId }} · {{ v.title }}</h2>
+      <section class="card thread" aria-live="polite">
+        @for (m of v.messages; track m.id) {
+          <div class="msg" [class.mine]="m.author === 'client'">
+            <div class="who">{{ who(m.author, m.onBehalfOf) }}</div>
+            <div class="text">{{ m.text }}</div>
+          </div>
+        }
+      </section>
+
+      @if (needsConfirm() && v.ticket?.draft) {
+        <section class="card confirm" aria-labelledby="confirm-h">
+          <h2 class="h2" id="confirm-h">Create ticket?</h2>
+          <p class="muted small">We'll raise this support ticket in Platform under your name. Check it first. You can edit it.</p>
+          <label class="field" for="t-title">Title</label>
+          <input id="t-title" maxlength="120" [value]="title()" (input)="title.set($any($event.target).value)" />
+          <label class="field" for="t-desc" style="margin-top: 10px">Description</label>
+          <textarea id="t-desc" rows="6" maxlength="4000" [value]="description()" (input)="description.set($any($event.target).value)"></textarea>
+          @if (ticketError()) {
+            <div class="small err" role="alert">{{ ticketError() }}</div>
+          }
+          <div class="row" style="margin-top: 12px; gap: 8px">
+            <button class="btn primary" type="button" [disabled]="busy()" (click)="answerTicket(true)">Create ticket</button>
+            <button class="btn" type="button" [disabled]="busy()" (click)="answerTicket(false)">Cancel</button>
+          </div>
+        </section>
+      }
+
+      @if (v.ticket?.ticketId) {
+        <section class="card small ok">
+          Ticket <strong>{{ v.ticket?.ticketId }}</strong> created for you{{ isMockTicket() ? ' (mock Platform, demo)' : '' }}. We're looking into it.
+        </section>
+      }
+
+      @if (v.questions.length) {
+        <section class="card">
+          <h2>Answered questions</h2>
+          @for (q of v.questions; track $index) {
+            <p><strong>{{ q.text }}</strong><br>{{ q.answer }}</p>
+          }
+        </section>
+      }
+      @if (v.report.clientMd) {
+        <section class="card update">
+          <h2 class="h2">Latest update</h2>
+          <div class="pre">{{ v.report.clientMd }}</div>
+        </section>
+      }
+
+      @if (v.stage === 'needs_input' || v.stage === 'done') {
+        <section class="card">
+          <label class="field" for="reply">{{ v.stage === 'done' ? 'Anything else?' : 'Your reply' }}</label>
+          <textarea id="reply" rows="3" [value]="reply()" (input)="reply.set($any($event.target).value)"
+                    (keydown)="onReplyKey($event)"></textarea>
+          <div class="row" style="margin-top: 8px; justify-content: flex-end">
+            <button class="btn primary" type="button" [disabled]="busy() || !reply().trim()" (click)="sendReply()">Send</button>
+          </div>
+        </section>
+      }
+    } @else {
+      <div class="card muted small">Loading your case…</div>
+    }
+  }
+</div>

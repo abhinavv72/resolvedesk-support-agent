@@ -1,0 +1,7 @@
+{
+  "summary": "Schedule one repeat reminder per requested repeat: the loop stopped one short.",
+  "diff": "diff --git a/reminder_chain.py b/reminder_chain.py\nindex 588474d..455b068 100644\n--- a/reminder_chain.py\n+++ b/reminder_chain.py\n@@ -9,7 +9,7 @@ def schedule_repeats(first: datetime, every_minutes: int, repeats: int) -> list[\n     \"\"\"Times of the repeat reminders that follow the first reminder.\"\"\"\n     times = []\n     n = 1\n-    while n < repeats:\n+    while n <= repeats:\n         times.append(first + timedelta(minutes=every_minutes * n))\n         n += 1\n     return times\n",
+  "files": [
+    "reminder_chain.py"
+  ]
+}

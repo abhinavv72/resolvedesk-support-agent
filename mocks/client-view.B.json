@@ -1,0 +1,22 @@
+{
+  "caseId": "SC-0002",
+  "stage": "done",
+  "title": "Approvers receive duplicate Work Order reminders",
+  "intake": {
+    "text": "Subject: Same reminder many times. Since yesterday our approvers get the same 'still awaiting your action' push two or three times every interval for one order. The order was re-requested once. Please check."
+  },
+  "questions": [],
+  "messages": [
+    {
+      "id": "m1",
+      "author": "client",
+      "visibility": "client",
+      "onBehalfOf": false,
+      "text": "Subject: Same reminder many times. Since yesterday our approvers get the same 'still awaiting your action' push two or three times every interval for one order. The order was re-requested once. Please check.",
+      "at": "2026-12-11T10:00:00+05:30"
+    }
+  ],
+  "report": {
+    "clientMd": "We found a related fix for duplicate recurring reminders. The team is checking whether it is present in your environment."
+  }
+}

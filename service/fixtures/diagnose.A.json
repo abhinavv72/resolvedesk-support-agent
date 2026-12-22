@@ -1,0 +1,23 @@
+{
+  "outcome": "low_confidence",
+  "checklist": {
+    "stepsClear": true,
+    "codeLocation": true,
+    "trackerMatch": false,
+    "configSupports": null,
+    "sourcesAgree": false
+  },
+  "hypotheses": [
+    {
+      "statement": "A timer queue or reminder rule issue may explain the missing repeat; evidence is insufficient to identify a cause.",
+      "evidenceIds": [
+        "e1",
+        "e2"
+      ]
+    }
+  ],
+  "nextAction": {
+    "owner": "Engineering",
+    "action": "Check the order's timer queue rows and the organisation's reminder rule"
+  }
+}

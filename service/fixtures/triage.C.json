@@ -1,0 +1,25 @@
+{
+  "module": "Work Order V2",
+  "surface": "portal",
+  "role": "approver",
+  "issueType": "bug",
+  "severity": "Medium",
+  "symptom": "Approvers receive duplicate recurring pending-approval reminders for one order",
+  "expected": "One reminder per interval while the order waits for the approver",
+  "actual": "The same reminder arrives two or three times every interval",
+  "steps": [
+    "Order was re-requested once",
+    "Approvers received duplicate reminders in each interval"
+  ],
+  "errorText": "",
+  "recordRef": null,
+  "keywords": [
+    "reminder",
+    "duplicate",
+    "recurring",
+    "Work Order V2",
+    "timer",
+    "pending",
+    "re-requested"
+  ]
+}

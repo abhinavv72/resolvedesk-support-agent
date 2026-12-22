@@ -1,0 +1,14 @@
+.chat { display: flex; flex-direction: column; gap: var(--s4); max-width: 760px; }
+textarea, input { width: 100%; box-sizing: border-box; font: inherit; padding: var(--s2) var(--two-half); border: 1px solid var(--border); border-radius: 8px; }
+textarea:focus-visible, input:focus-visible { outline: 2px solid var(--disabled); outline-offset: 1px; }
+.thread { display: flex; flex-direction: column; gap: var(--two-half); }
+.msg { max-width: 80%; align-self: flex-start; background: var(--neutral-soft); border-radius: 12px; padding: var(--s2) var(--s3); }
+.msg.mine { align-self: flex-end; background: var(--soft); }
+.who { font-size: 12px; color: var(--text); margin-bottom: var(--half); }
+.text, .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.confirm { border-color: var(--warning-border); }
+.ok { border-color: var(--success-border); background: var(--success-bg); }
+.err { color: var(--danger); margin-top: var(--s2); }
+.update { border-color: var(--disabled); }
+.btn.primary { background: var(--text); color: var(--muted-bg); border-color: var(--text); }
+.btn.primary:hover { background: var(--neutral-ink); color: var(--muted-bg); }

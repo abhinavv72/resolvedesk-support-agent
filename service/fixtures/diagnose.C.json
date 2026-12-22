@@ -1,0 +1,22 @@
+{
+  "outcome": "likely_cause",
+  "checklist": {
+    "stepsClear": true,
+    "codeLocation": true,
+    "trackerMatch": false,
+    "configSupports": null,
+    "sourcesAgree": true
+  },
+  "hypotheses": [
+    {
+      "statement": "When the order is re-requested, the Scheduler queues a second pending-approval reminder chain for the same order instead of replacing the first, so the approver gets each reminder once per chain.",
+      "evidenceIds": [
+        "e1"
+      ]
+    }
+  ],
+  "nextAction": {
+    "owner": "Engineering",
+    "action": "Replace the record's pending reminder chain when the same event repeats; add a regression test for a re-requested order."
+  }
+}

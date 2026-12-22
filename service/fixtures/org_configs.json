@@ -1,0 +1,221 @@
+{
+ "_comment": "MOCK org-config database, same shape as Platform reminder_rules. Made-up organisations. Used only when the live Platform database is not configured or cannot be read; always labelled 'mock'.",
+ "orgs": [
+  {
+   "orgId": 9001,
+   "name": "Org-A",
+   "rules": [
+    {
+     "rule_name": "Pending approval reminder",
+     "trigger_event": "Requested",
+     "date_source_type": "StatusChangedOn",
+     "schedule": {
+      "offsetUnit": "Hours",
+      "offsetDirection": "After",
+      "offsetValue": 4,
+      "repeat": {
+       "enabled": true,
+       "interval": 4,
+       "unit": "Hours"
+      }
+     },
+     "condition": {
+      "validStatusIds": [
+       1
+      ],
+      "skipIfStatusChanged": true
+     }
+    }
+   ]
+  },
+  {
+   "orgId": 9002,
+   "name": "Org-B",
+   "rules": [
+    {
+     "rule_name": "Pending approval reminder",
+     "trigger_event": "Requested",
+     "date_source_type": "StatusChangedOn",
+     "schedule": {
+      "offsetUnit": "Hours",
+      "offsetDirection": "After",
+      "offsetValue": 4,
+      "repeat": {
+       "enabled": true,
+       "interval": 4,
+       "unit": "Hours"
+      }
+     },
+     "condition": {
+      "validStatusIds": [
+       1
+      ],
+      "skipIfStatusChanged": false
+     }
+    }
+   ]
+  },
+  {
+   "orgId": 9003,
+   "name": "Org-C",
+   "rules": [
+    {
+     "rule_name": "Pending approval reminder",
+     "trigger_event": "Requested",
+     "date_source_type": "StatusChangedOn",
+     "schedule": {
+      "offsetUnit": "Hours",
+      "offsetDirection": "After",
+      "offsetValue": 4,
+      "repeat": {
+       "enabled": true,
+       "interval": 4,
+       "unit": "Hours"
+      }
+     },
+     "condition": {
+      "validStatusIds": [
+       1
+      ],
+      "skipIfStatusChanged": true
+     }
+    }
+   ]
+  },
+  {
+   "orgId": 9004,
+   "name": "Org-D",
+   "rules": [
+    {
+     "rule_name": "Pending issue reminder",
+     "trigger_event": "Issued",
+     "date_source_type": "StatusChangedOn",
+     "schedule": {
+      "offsetUnit": "Hours",
+      "offsetDirection": "After",
+      "offsetValue": 4,
+      "repeat": {
+       "enabled": true,
+       "interval": 4,
+       "unit": "Hours"
+      }
+     },
+     "condition": {
+      "validStatusIds": [
+       1
+      ],
+      "skipIfStatusChanged": true
+     }
+    }
+   ]
+  },
+  {
+   "orgId": 9005,
+   "name": "Org-E",
+   "rules": [
+    {
+     "rule_name": "Pending approval reminder",
+     "trigger_event": "Requested",
+     "date_source_type": "StatusChangedOn",
+     "schedule": {
+      "offsetUnit": "Hours",
+      "offsetDirection": "After",
+      "offsetValue": 4,
+      "repeat": {
+       "enabled": true,
+       "interval": 4,
+       "unit": "Hours"
+      }
+     },
+     "condition": {
+      "validStatusIds": [
+       1
+      ],
+      "skipIfStatusChanged": true
+     }
+    }
+   ]
+  },
+  {
+   "orgId": 9006,
+   "name": "Org-F",
+   "rules": [
+    {
+     "rule_name": "Pending approval reminder",
+     "trigger_event": "Requested",
+     "date_source_type": "StatusChangedOn",
+     "schedule": {
+      "offsetUnit": "Hours",
+      "offsetDirection": "After",
+      "offsetValue": 4,
+      "repeat": {
+       "enabled": false,
+       "interval": 4,
+       "unit": "Hours"
+      }
+     },
+     "condition": {
+      "validStatusIds": [
+       1
+      ],
+      "skipIfStatusChanged": true
+     }
+    }
+   ]
+  }
+ ],
+ "patterns": [
+  {
+   "id": "repeat-reminder-skipped-on-status-change",
+   "title": "Repeating Work Order reminders that skip when the order's status changes",
+   "module": "Work Order",
+   "moduleId": 85,
+   "keywords": [
+    "stopped",
+    "stop",
+    "missing",
+    "repeat",
+    "recurring",
+    "interval",
+    "longer"
+   ],
+   "when": [
+    {
+     "path": "schedule.repeat.enabled",
+     "equals": true
+    },
+    {
+     "path": "condition.skipIfStatusChanged",
+     "equals": true
+    }
+   ],
+   "advisory": "Repeat reminders to approvers on pending Work Orders can stop early. We are looking into it and will confirm once it is fixed."
+  },
+  {
+   "id": "repeat-reminder-restarts-on-requested",
+   "title": "Repeating reminders triggered by 'Requested', which a re-request can duplicate",
+   "module": "Work Order",
+   "moduleId": 85,
+   "keywords": [
+    "duplicate",
+    "duplicates",
+    "twice",
+    "same",
+    "many",
+    "multiple",
+    "again"
+   ],
+   "when": [
+    {
+     "path": "schedule.repeat.enabled",
+     "equals": true
+    },
+    {
+     "path": "trigger_event",
+     "equals": "Requested"
+    }
+   ],
+   "advisory": "Approvers can receive the same reminder more than once after a Work Order is re-requested. We are looking into it and will confirm once it is fixed."
+  }
+ ]
+}

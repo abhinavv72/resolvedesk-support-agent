@@ -1,0 +1,71 @@
+@if (card(); as c) {
+  <section class="card csm-card" aria-labelledby="csm-card-title">
+    <div class="csm-card-head">
+      <h2 id="csm-card-title" class="h2">In short</h2>
+      <span class="chip tone-{{ verdictTone(c.verdict.kind) }}">{{ c.verdict.label }}</span>
+      @if (c.why.category !== 'unknown') {
+        <span class="chip tone-{{ whyTone(c.why.category) }}">{{ c.why.label }}</span>
+      }
+    </div>
+    <dl class="kv csm-lines">
+      <dt>What</dt>
+      <dd>{{ c.what }}</dd>
+      <dt>Setup or code</dt>
+      <dd>
+        <strong>{{ c.verdict.label }}.</strong> {{ c.verdict.reason }}
+        @if (c.verdict.settingToChange) {
+          <div class="csm-setting">Setting: {{ c.verdict.settingToChange }}</div>
+        }
+      </dd>
+      <dt>Doing</dt>
+      <dd>{{ c.doing }}</dd>
+      <dt>Why it happened</dt>
+      <dd><strong>{{ c.why.label }}.</strong> {{ c.why.reason }}</dd>
+      <dt>Time</dt>
+      <dd>{{ c.time.text }}</dd>
+    </dl>
+  </section>
+}
+
+<div class="csm-tools">
+  <section class="card" aria-labelledby="steps-title">
+    <div class="csm-card-head">
+      <h2 id="steps-title" class="h2">Steps to reproduce <small class="muted">· internal</small></h2>
+      @if (!editingSteps()) {
+        <button type="button" class="btn btn-link small" (click)="editSteps()">{{ steps().length ? 'Edit' : 'Add steps' }}</button>
+      }
+    </div>
+    @if (editingSteps()) {
+      <label class="field muted small" for="steps-input">One step per line. The investigation reads these first.</label>
+      <textarea id="steps-input" class="input csm-textarea" [value]="stepsText()" (input)="stepsText.set($any($event.target).value)"
+                placeholder="Log in as the approver&#10;Open Work Order V2&#10;Re-request order WO-1042"></textarea>
+      <div class="row csm-actions">
+        <button type="button" class="btn btn-p" [disabled]="busy() === 'steps'" (click)="saveSteps(false)">Save</button>
+        @if (canReanalyse()) {
+          <button type="button" class="btn" [disabled]="busy() === 'steps'" (click)="saveSteps(true)">Save and re-analyse</button>
+        }
+        <button type="button" class="btn btn-link" (click)="editingSteps.set(false)">Cancel</button>
+      </div>
+    } @else if (steps().length) {
+      <ol class="csm-steps">
+        @for (s of steps(); track $index) { <li>{{ s }}</li> }
+      </ol>
+    } @else {
+      <p class="muted small">No steps yet. Steps you add make it clearer whether this is a setup issue or a code fix.</p>
+    }
+  </section>
+
+  @if (thread().length) {
+    <details class="card" aria-label="Internal developer notes">
+      <summary><strong>Internal developer notes</strong> <small class="muted">· never shown to the client</small></summary>
+      <ul class="list csm-thread">
+        @for (n of thread(); track n.id) {
+          <li class="csm-note csm-note-{{ n.author }}">
+            <div class="muted small">{{ n.author === 'developer' ? 'Developer' : 'CSM' }} · {{ n.at | date: 'd MMM, HH:mm' }}</div>
+            <div class="csm-note-text">{{ n.text }}</div>
+          </li>
+        }
+      </ul>
+    </details>
+  }
+</div>

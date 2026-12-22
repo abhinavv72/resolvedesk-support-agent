@@ -1,0 +1,76 @@
+{
+  "caseId": "SC-0002",
+  "orgId": 9001,
+  "stage": "triage",
+  "version": 1,
+  "title": "Approvers receive duplicate Work Order reminders",
+  "intake": {
+    "reporter": "Site admin",
+    "channel": "email",
+    "onBehalfOf": false,
+    "text": "Subject: Same reminder many times. Since yesterday our approvers get the same 'still awaiting your action' push two or three times every interval for one order. The order was re-requested once. Please check.",
+    "createdAt": "2026-12-11T10:00:00+05:30"
+  },
+  "issue": {
+    "module": "Work Order V2",
+    "surface": "portal",
+    "role": "approver",
+    "issueType": "bug",
+    "severity": "Medium",
+    "symptom": "Approvers receive duplicate recurring pending-approval reminders for one order",
+    "expected": "One reminder per interval while the order waits for the approver",
+    "actual": "The same reminder arrives two or three times every interval",
+    "steps": [
+      "Order was re-requested once",
+      "Approvers received duplicate reminders in each interval"
+    ],
+    "errorText": "",
+    "recordRef": null,
+    "keywords": [
+      "reminder",
+      "duplicate",
+      "recurring",
+      "Work Order V2",
+      "timer",
+      "pending",
+      "re-requested"
+    ]
+  },
+  "messages": [
+    {
+      "id": "m1",
+      "author": "client",
+      "visibility": "client",
+      "onBehalfOf": false,
+      "text": "Subject: Same reminder many times. Since yesterday our approvers get the same 'still awaiting your action' push two or three times every interval for one order. The order was re-requested once. Please check.",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "id": "m2",
+      "author": "copilot",
+      "visibility": "internal",
+      "onBehalfOf": false,
+      "text": "The email contains the symptom, interval pattern, and re-request detail; no questions are needed.",
+      "at": "2026-12-11T10:00:00+05:30"
+    }
+  ],
+  "timeline": [
+    {
+      "stage": "intake",
+      "status": "done",
+      "detail": "Email report received",
+      "at": "2026-12-11T10:00:00+05:30"
+    },
+    {
+      "stage": "triage",
+      "status": "done",
+      "detail": "Bug · Work Order V2",
+      "at": "2026-12-11T10:00:00+05:30"
+    }
+  ],
+  "questions": [],
+  "evidence": [],
+  "diagnosis": null,
+  "report": null,
+  "error": null
+}
